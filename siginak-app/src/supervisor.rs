@@ -938,10 +938,13 @@ pub fn normalize_path_cmp(p: &Path) -> String {
     let stripped = raw.trim_start_matches("\\\\?\\").trim_end_matches(['\\', '/']);
     #[cfg(windows)]
     {
-        if stripped.len() == 2 && stripped.ends_with(':') {
-            format!("{}\\", stripped.to_ascii_lowercase())
+        let normalized = stripped.replace('/', "\\").to_ascii_lowercase();
+        if normalized.is_empty() && (raw.starts_with('/') || raw.starts_with('\\')) {
+            "\\".into()
+        } else if normalized.len() == 2 && normalized.ends_with(':') {
+            format!("{normalized}\\")
         } else {
-            stripped.to_ascii_lowercase()
+            normalized
         }
     }
     #[cfg(not(windows))]
@@ -2295,7 +2298,10 @@ impl Supervisor {
         let srv = self.usb_root.join("05_TARAYICI_VE_CEVIRI/Argos_LibreTranslate/ceviri_sunucu.py");
         if !srv.is_file() { return Err("ceviri_sunucu.py bulunamadı".into()); }
         let mut cmd = Command::new(py);
-        cmd.arg(srv).args(["--host", "127.0.0.1", "--port", "15000"]);
+        cmd.env("PYTHONIOENCODING", "utf-8")
+            .env("PYTHONUTF8", "1")
+            .arg(srv)
+            .args(["--host", "127.0.0.1", "--port", "15000"]);
         let extras = self.collect_search_roots();
         if let Ok(joined) = std::env::join_paths(&extras) {
             cmd.env("SIGINAK_EXTRA_ROOTS", joined);
@@ -2315,8 +2321,11 @@ impl Supervisor {
         let srv = self.usb_root.join("04_YAPAY_ZEKA_USB/RAG_Dokumanlar/usb_rag.py");
         if !srv.is_file() { return Err("usb_rag.py bulunamadı".into()); }
         let mut cmd = Command::new(py);
-        cmd.arg(srv).args([
-            "--port", "15002",
+        cmd.env("PYTHONIOENCODING", "utf-8")
+            .env("PYTHONUTF8", "1")
+            .arg(srv)
+            .args([
+                "--port", "15002",
             "--llm-url", "http://127.0.0.1:15001/v1/chat/completions",
             "--emb-url", "http://127.0.0.1:15001/v1/embeddings",
             "--tr-url", "http://127.0.0.1:15000/translate",
@@ -3149,9 +3158,19 @@ mod tests {
         fs::write(&py_arm, b"ELF").unwrap();
 
         let sup = Supervisor::new(tmp.clone());
-        assert_eq!(sup.kiwix_bin_for_arch("aarch64"), Some(k_arm));
-        assert_eq!(sup.python_bin_for_arch("aarch64"), Some(py_arm));
-        assert_eq!(sup.kobold_bin_for_mode_and_arch("cpu", "aarch64"), Some((kb_arm, false)));
+        #[cfg(not(windows))]
+        {
+            assert_eq!(sup.kiwix_bin_for_arch("aarch64"), Some(k_arm));
+            assert_eq!(sup.python_bin_for_arch("aarch64"), Some(py_arm));
+            assert_eq!(sup.kobold_bin_for_mode_and_arch("cpu", "aarch64"), Some((kb_arm, false)));
+        }
+        #[cfg(windows)]
+        {
+            // On Windows hosts, POSIX/ARM64 ELF files without .exe must not match Windows runtime lookups
+            let _ = (&kb_arm, &k_arm, &py_arm);
+            assert_eq!(sup.kiwix_bin_for_arch("aarch64"), None);
+            assert_eq!(sup.kobold_bin_for_mode_and_arch("cpu", "aarch64"), None);
+        }
         let _ = fs::remove_dir_all(&tmp);
     }
 

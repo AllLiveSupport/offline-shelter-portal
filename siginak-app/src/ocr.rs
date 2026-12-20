@@ -171,6 +171,8 @@ pub async fn set_eco_paused(st: &Arc<AppState>, paused: bool) {
 
 fn configure_quiet_cmd(cmd: &mut std::process::Command, cwd: &Path) {
     cmd.current_dir(cwd)
+        .env("PYTHONIOENCODING", "utf-8")
+        .env("PYTHONUTF8", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());

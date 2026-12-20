@@ -135,7 +135,11 @@ fn exec_geonames_query(web_root: Option<PathBuf>, search: Option<String>, countr
     let script = find_or_stage_geonames_script(&web_root)?;
     for py in find_portable_python(&web_root) {
         let mut cmd = std::process::Command::new(&py);
-        cmd.arg(&script).arg("--db").arg(&db);
+        cmd.env("PYTHONIOENCODING", "utf-8")
+            .env("PYTHONUTF8", "1")
+            .arg(&script)
+            .arg("--db")
+            .arg(&db);
         if let Some(ref q) = search {
             cmd.arg("--search").arg(q);
             if !country.trim().is_empty() {

@@ -8204,7 +8204,12 @@ pub async fn download_item_task(
         let cache_cl = cache_dir.clone();
         let compile_res = tokio::task::spawn_blocking(move || -> Result<String, String> {
             let mut cmd = std::process::Command::new(&py_cl);
-            cmd.arg(&builder_cl).arg("--db").arg(&db_cl).arg("--rebuild");
+            cmd.env("PYTHONIOENCODING", "utf-8")
+                .env("PYTHONUTF8", "1")
+                .arg(&builder_cl)
+                .arg("--db")
+                .arg(&db_cl)
+                .arg("--rebuild");
             if titck_p.is_file() { cmd.arg("--titck").arg(&titck_p); }
             if ndc_p.is_file() { cmd.arg("--openfda-ndc").arg(&ndc_p); }
             let mut xmls = Vec::new();
@@ -8316,7 +8321,14 @@ pub async fn download_item_task(
         let cache_cl = cache_dir.clone();
         let compile_res = tokio::task::spawn_blocking(move || -> Result<String, String> {
             let mut cmd = std::process::Command::new(&py_cl);
-            cmd.arg(&builder_cl).arg("--db").arg(&db_cl).arg("--danish-zip").arg(&df_zip).arg("--rebuild");
+            cmd.env("PYTHONIOENCODING", "utf-8")
+                .env("PYTHONUTF8", "1")
+                .arg(&builder_cl)
+                .arg("--db")
+                .arg(&db_cl)
+                .arg("--danish-zip")
+                .arg(&df_zip)
+                .arg("--rebuild");
             if let Some(np) = nomad_opt {
                 cmd.arg("--nomad-json").arg(np);
             }

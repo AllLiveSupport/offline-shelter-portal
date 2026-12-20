@@ -16,6 +16,13 @@ import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
+for _io in (sys.stdin, sys.stdout, sys.stderr):
+    try:
+        if hasattr(_io, "reconfigure"):
+            _io.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 BIOMED_DIR = SCRIPT_DIR
 DEFAULT_DB_PATH = BIOMED_DIR / "pill_catalog.db"
@@ -1475,6 +1482,7 @@ def serve_stdio(db_path: Path) -> None:
             req = json.loads(line)
             op = req.get("op", "search")
             if op == "status":
+                get_ro_conn()
                 resp = get_status(db_path)
             else:
                 c = get_ro_conn()

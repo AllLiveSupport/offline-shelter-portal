@@ -17,6 +17,13 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+for _io in (sys.stdin, sys.stdout, sys.stderr):
+    try:
+        if hasattr(_io, "reconfigure"):
+            _io.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_DB_PATH = SCRIPT_DIR / "flora_fungi.db"
 

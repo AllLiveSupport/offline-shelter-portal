@@ -12,7 +12,15 @@ import json
 import os
 import re
 import socketserver
+import sys
 import threading
+
+for _io in (sys.stdin, sys.stdout, sys.stderr):
+    try:
+        if hasattr(_io, "reconfigure"):
+            _io.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 import urllib.parse
 import urllib.request
 import zipfile

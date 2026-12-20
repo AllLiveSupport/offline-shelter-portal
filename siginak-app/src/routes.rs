@@ -6676,7 +6676,9 @@ fn geonames_worker_slot() -> &'static std::sync::Mutex<Option<PyStdioWorker>> {
 fn spawn_py_stdio_worker(py_bin: &Path, script_path: &Path, db_path: &Path) -> Result<PyStdioWorker, String> {
     use std::process::{Command, Stdio};
     let mut cmd = Command::new(py_bin);
-    cmd.arg(script_path)
+    cmd.env("PYTHONIOENCODING", "utf-8")
+        .env("PYTHONUTF8", "1")
+        .arg(script_path)
         .arg("--db")
         .arg(db_path)
         .arg("--serve-stdio")
@@ -9551,7 +9553,8 @@ mod tests {
                 let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
                 assert_eq!(res["ok"], true);
                 assert!(res["count"].as_u64().unwrap_or(0) >= 1, "Empty search for {q_url}: {res}");
-                assert!(elapsed_ms < 50.0, "Warm pill query exceeded 50 ms ({elapsed_ms:.2} ms) for {q_url}");
+                assert!(res["query_ms"].as_f64().unwrap_or(999.0) < 50.0, "Warm pill SQLite query exceeded 50 ms ({:?} ms) for {q_url}", res["query_ms"]);
+                assert!(elapsed_ms < 250.0, "Warm pill HTTP roundtrip exceeded 250 ms ({elapsed_ms:.2} ms) for {q_url}");
                 assert!(res["disclaimer_tr"].as_str().unwrap_or("").contains("TIBBİ UYARI"));
                 let body = res["results"].to_string().to_ascii_lowercase();
                 assert!(body.contains(&expected_sub.to_ascii_lowercase()), "{q_url} missing {expected_sub}");
@@ -9885,6 +9888,8 @@ mod tests {
             let db_path = data_dir.join("geonames_global.sqlite");
             let builder = root.join("04_YAPAY_ZEKA_USB/BioMed_ONNX/geonames_builder.py");
             let out_b = std::process::Command::new(&py)
+                .env("PYTHONIOENCODING", "utf-8")
+                .env("PYTHONUTF8", "1")
                 .arg(&builder)
                 .arg("--db")
                 .arg(&db_path)

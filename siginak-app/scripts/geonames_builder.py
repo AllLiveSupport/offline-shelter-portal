@@ -15,6 +15,13 @@ import sys
 import time
 import zipfile
 
+for _io in (sys.stdin, sys.stdout, sys.stderr):
+    try:
+        if hasattr(_io, "reconfigure"):
+            _io.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 SCHEMA_SQL = """
 PRAGMA journal_mode = WAL;
 PRAGMA synchronous = NORMAL;
