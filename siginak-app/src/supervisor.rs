@@ -236,38 +236,118 @@ Bu USB bellek internet kesintisinde yeni bir bilgisayarda doğrudan çalışacak
 - Linux PC  : SIGINAK_LINUX_PORTABLE dosyasına çift tıklayın veya terminalde 'bash BASLAT_LINUX.sh' çalıştırın (Yalnız harita: ACIL_HARITA_LINUX_PORTABLE).
 ";
 
-pub fn provision_usb_launchers(usb_root: &Path) {
-    if !usb_root.is_dir() {
-        return;
+#[derive(Clone, Serialize)]
+pub struct LauncherSyncReport {
+    pub ok: bool,
+    pub updated: Vec<String>,
+    pub skipped: Vec<String>,
+    pub missing_sources: Vec<String>,
+    pub has_linux_launcher: bool,
+    pub has_windows_launcher: bool,
+}
+
+pub fn classify_fs_compat(fs_name: &str) -> &'static str {
+    match fs_name.trim().to_ascii_lowercase().as_str() {
+        "exfat" => "full",
+        "ntfs" | "ntfs3" | "fuseblk" => "ntfs",
+        "vfat" | "fat32" | "fat16" | "fat12" | "msdos" | "fat" => "fat32_4gb_limit",
+        "ext4" | "ext3" | "ext2" | "btrfs" | "xfs" | "f2fs" | "zfs" => "linux_only",
+        _ => "unknown",
     }
-    let write_if_diff = |rel: &str, content: &[u8], exec_bit: bool| {
+}
+
+pub fn has_cross_platform_launchers(root: &Path) -> (bool, bool) {
+    let has_lin = root.join("SIGINAK_LINUX_PORTABLE").is_file()
+        || fs::read_dir(root)
+            .ok()
+            .into_iter()
+            .flatten()
+            .flatten()
+            .any(|e| {
+                let n = e.file_name().to_string_lossy().to_string();
+                n.starts_with("SIGINAK_PORTAL") && n.ends_with(".AppImage") && e.path().is_file()
+            });
+    let has_win = root.join("SIGINAK_WINDOWS.exe").is_file();
+    (has_lin, has_win)
+}
+
+pub fn provision_usb_launchers(usb_root: &Path) {
+    let _ = provision_usb_launchers_inner(usb_root, false);
+}
+
+pub fn sync_cross_platform_launchers(usb_root: &Path) -> LauncherSyncReport {
+    provision_usb_launchers_inner(usb_root, true)
+}
+
+fn provision_usb_launchers_inner(usb_root: &Path, force_overwrite: bool) -> LauncherSyncReport {
+    let mut updated = Vec::new();
+    let mut skipped = Vec::new();
+    let mut missing_sources = Vec::new();
+    if !usb_root.is_dir() {
+        return LauncherSyncReport {
+            ok: false,
+            updated,
+            skipped,
+            missing_sources,
+            has_linux_launcher: false,
+            has_windows_launcher: false,
+        };
+    }
+    let write_if_diff = |rel: &str, content: &[u8], exec_bit: bool, upd: &mut Vec<String>| {
         let dst = usb_root.join(rel);
         if fs::read(&dst).ok().as_deref() != Some(content) {
-            if fs::write(&dst, content).is_ok() && exec_bit {
-                #[cfg(unix)]
-                {
-                    use std::os::unix::fs::PermissionsExt;
-                    let _ = fs::set_permissions(&dst, fs::Permissions::from_mode(0o755));
+            if fs::write(&dst, content).is_ok() {
+                if exec_bit {
+                    #[cfg(unix)]
+                    {
+                        use std::os::unix::fs::PermissionsExt;
+                        let _ = fs::set_permissions(&dst, fs::Permissions::from_mode(0o755));
+                    }
                 }
+                upd.push(rel.to_string());
             }
         }
     };
-    write_if_diff("BASLAT_LINUX.sh", BASLAT_LINUX_SH.as_bytes(), true);
-    write_if_diff("BASLAT_WINDOWS.bat", BASLAT_WINDOWS_BAT.as_bytes(), false);
-    write_if_diff("BENI_OKU_BASLAT.txt", USB_LAUNCHER_README_TXT.as_bytes(), false);
+    write_if_diff("BASLAT_LINUX.sh", BASLAT_LINUX_SH.as_bytes(), true, &mut updated);
+    write_if_diff("BASLAT_WINDOWS.bat", BASLAT_WINDOWS_BAT.as_bytes(), false, &mut updated);
+    write_if_diff("BENI_OKU_BASLAT.txt", USB_LAUNCHER_README_TXT.as_bytes(), false, &mut updated);
 
     // Copy real companion Linux & Windows portable launchers onto USB root when available locally.
     // Skipped during unit tests / root filesystem targets to avoid large copies into /tmp or /.
     if cfg!(test) {
-        return;
+        let (has_lin, has_win) = has_cross_platform_launchers(usb_root);
+        return LauncherSyncReport {
+            ok: true,
+            updated,
+            skipped,
+            missing_sources,
+            has_linux_launcher: has_lin,
+            has_windows_launcher: has_win,
+        };
     }
     if usb_root.join("siginak-app/Cargo.toml").is_file() || usb_root.join(".git").exists() {
-        return;
+        let (has_lin, has_win) = has_cross_platform_launchers(usb_root);
+        return LauncherSyncReport {
+            ok: true,
+            updated,
+            skipped,
+            missing_sources,
+            has_linux_launcher: has_lin,
+            has_windows_launcher: has_win,
+        };
     }
     let canon_dst_root = fs::canonicalize(usb_root).unwrap_or_else(|_| usb_root.to_path_buf());
     let dst_s = canon_dst_root.to_string_lossy();
     if dst_s == "/" || dst_s == "/home" || dst_s == "/tmp" || dst_s.starts_with("/tmp/") {
-        return;
+        let (has_lin, has_win) = has_cross_platform_launchers(usb_root);
+        return LauncherSyncReport {
+            ok: true,
+            updated,
+            skipped,
+            missing_sources,
+            has_linux_launcher: has_lin,
+            has_windows_launcher: has_win,
+        };
     }
 
     let mut search_dirs: Vec<PathBuf> = Vec::new();
@@ -311,7 +391,6 @@ pub fn provision_usb_launchers(usb_root: &Path) {
                 }
             }
         }
-        // Fallback: if SIGINAK_LINUX_PORTABLE isn't next to APPIMAGE, copy APPIMAGE itself
         if src_found.is_none() && dst_name == "SIGINAK_LINUX_PORTABLE" {
             if let Ok(appimg) = env::var("APPIMAGE") {
                 let pb = PathBuf::from(appimg);
@@ -320,24 +399,40 @@ pub fn provision_usb_launchers(usb_root: &Path) {
                 }
             }
         }
-        let Some(src) = src_found else { continue };
+        let Some(src) = src_found else {
+            missing_sources.push(dst_name.to_string());
+            continue;
+        };
         let canon_src = fs::canonicalize(&src).unwrap_or_else(|_| src.clone());
         let canon_dst = fs::canonicalize(&dst).unwrap_or_else(|_| dst.clone());
         if canon_src == canon_dst {
+            skipped.push(dst_name.to_string());
             continue;
         }
-        let src_len = fs::metadata(&src).map(|m| m.len()).unwrap_or(0);
-        let dst_len = fs::metadata(&dst).map(|m| m.len()).unwrap_or(0);
-        if src_len == 0 || (dst.is_file() && dst_len == src_len) {
+        let src_meta = fs::metadata(&src).ok();
+        let dst_meta = fs::metadata(&dst).ok();
+        let src_len = src_meta.as_ref().map(|m| m.len()).unwrap_or(0);
+        let dst_len = dst_meta.as_ref().map(|m| m.len()).unwrap_or(0);
+        let src_mtime = src_meta.and_then(|m| m.modified().ok());
+        let dst_mtime = dst_meta.and_then(|m| m.modified().ok());
+        let src_newer = match (src_mtime, dst_mtime) {
+            (Some(sm), Some(dm)) => sm > dm,
+            _ => false,
+        };
+        if src_len == 0 || (dst.is_file() && dst_len == src_len && !force_overwrite && !src_newer) {
+            skipped.push(dst_name.to_string());
             continue;
         }
-        if free_gb > 0.0 && (src_len as f64 / 1_073_741_824.0) + 0.15 > free_gb {
+        if free_gb > 0.0 && !dst.is_file() && (src_len as f64 / 1_073_741_824.0) + 0.15 > free_gb {
+            skipped.push(dst_name.to_string());
             continue;
         }
         let tmp_dst = usb_root.join(format!(".{dst_name}.tmp"));
         if fs::copy(&src, &tmp_dst).is_ok() {
             let _ = fs::rename(&tmp_dst, &dst);
-            free_gb = (free_gb - (src_len as f64 / 1_073_741_824.0)).max(0.0);
+            if !dst.is_file() {
+                free_gb = (free_gb - (src_len as f64 / 1_073_741_824.0)).max(0.0);
+            }
             if exec_bit {
                 #[cfg(unix)]
                 {
@@ -345,9 +440,19 @@ pub fn provision_usb_launchers(usb_root: &Path) {
                     let _ = fs::set_permissions(&dst, fs::Permissions::from_mode(0o755));
                 }
             }
+            updated.push(dst_name.to_string());
         } else {
             let _ = fs::remove_file(&tmp_dst);
         }
+    }
+    let (has_lin, has_win) = has_cross_platform_launchers(usb_root);
+    LauncherSyncReport {
+        ok: true,
+        updated,
+        skipped,
+        missing_sources,
+        has_linux_launcher: has_lin,
+        has_windows_launcher: has_win,
     }
 }
 
@@ -623,6 +728,9 @@ pub struct DriveInfo {
     pub path: String,
     pub label: String,
     pub fs: String,
+    pub win_compat: String,
+    pub has_linux_launcher: bool,
+    pub has_windows_launcher: bool,
     pub total_gb: f64,
     pub free_gb: f64,
     pub removable: bool,
@@ -1035,6 +1143,88 @@ fn find_disk_space_for_path(disks: &Disks, target: &Path) -> (f64, f64) {
         }
     }
     (total_gb, free_gb)
+}
+
+#[cfg(windows)]
+fn win_volume_info(root: &Path) -> (String, String, bool) {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::{GetDriveTypeW, GetVolumeInformationW};
+    let clean = root.to_string_lossy();
+    let trimmed = clean.trim_start_matches("\\\\?\\");
+    let root_str = if trimmed.len() >= 2 && trimmed.as_bytes()[1] == b':' {
+        format!("{}\\", &trimmed[..2])
+    } else if trimmed.ends_with('\\') {
+        trimmed.to_string()
+    } else {
+        format!("{trimmed}\\")
+    };
+    let wide: Vec<u16> = std::ffi::OsStr::new(&root_str)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    let dtype = unsafe { GetDriveTypeW(wide.as_ptr()) };
+    let removable = dtype == 2; // DRIVE_REMOVABLE
+    let mut vol_buf = [0u16; 260];
+    let mut fs_buf = [0u16; 64];
+    let mut serial = 0u32;
+    let mut max_comp = 0u32;
+    let mut flags = 0u32;
+    let ok = unsafe {
+        GetVolumeInformationW(
+            wide.as_ptr(),
+            vol_buf.as_mut_ptr(),
+            vol_buf.len() as u32,
+            &mut serial,
+            &mut max_comp,
+            &mut flags,
+            fs_buf.as_mut_ptr(),
+            fs_buf.len() as u32,
+        )
+    };
+    if ok != 0 {
+        let v_len = vol_buf.iter().position(|&c| c == 0).unwrap_or(0);
+        let f_len = fs_buf.iter().position(|&c| c == 0).unwrap_or(0);
+        let vol_name = String::from_utf16_lossy(&vol_buf[..v_len]).trim().to_string();
+        let fs_name = String::from_utf16_lossy(&fs_buf[..f_len]).trim().to_string();
+        (vol_name, fs_name, removable)
+    } else {
+        (String::new(), String::new(), removable)
+    }
+}
+
+pub fn detect_fs_for_path(disks: &Disks, target: &Path) -> String {
+    let mut probe = target.to_path_buf();
+    while !probe.exists() {
+        if let Some(par) = probe.parent() {
+            probe = par.to_path_buf();
+        } else {
+            break;
+        }
+    }
+    let probe_canon = fs::canonicalize(&probe).unwrap_or(probe);
+    let probe_norm = normalize_path_cmp(&probe_canon);
+    let mut best_len = 0usize;
+    let mut best_fs = String::new();
+    for d in disks.list() {
+        let mp_canon = fs::canonicalize(d.mount_point()).unwrap_or_else(|_| d.mount_point().to_path_buf());
+        let mp_norm = normalize_path_cmp(&mp_canon);
+        let matches = probe_norm == mp_norm
+            || (mp_norm.ends_with(['/', '\\']) && probe_norm.starts_with(&mp_norm))
+            || probe_norm.starts_with(&format!("{}/", mp_norm))
+            || probe_norm.starts_with(&format!("{}\\", mp_norm));
+        if matches && mp_norm.len() >= best_len {
+            best_len = mp_norm.len();
+            best_fs = d.file_system().to_string_lossy().to_string();
+        }
+    }
+    #[cfg(windows)]
+    if best_fs.is_empty() {
+        let (_, fs_win, _) = win_volume_info(&probe_canon);
+        if !fs_win.is_empty() {
+            best_fs = fs_win;
+        }
+    }
+    best_fs
 }
 
 pub fn query_host_and_disk_metrics(usb_root: &Path) -> HostDiskMetrics {
@@ -1562,6 +1752,8 @@ pub fn list_available_drives(active_root: &Path) -> Vec<DriveInfo> {
         if !seen.insert(key.clone()) { return; }
         let has_marker = has_disk_marker(&canon);
         let has_data = is_usb_data_dir(&canon);
+        let (has_linux_launcher, has_windows_launcher) = has_cross_platform_launchers(&canon);
+        let win_compat = classify_fs_compat(&fs_name).to_string();
         let (t_gb, f_gb) = if total > 0 {
             (((total as f64 / 1_073_741_824.0) * 10.0).round() / 10.0, ((avail as f64 / 1_073_741_824.0) * 10.0).round() / 10.0)
         } else {
@@ -1572,6 +1764,9 @@ pub fn list_available_drives(active_root: &Path) -> Vec<DriveInfo> {
             path: path.to_string_lossy().to_string(),
             label: if label.is_empty() { path.to_string_lossy().to_string() } else { label },
             fs: fs_name,
+            win_compat,
+            has_linux_launcher,
+            has_windows_launcher,
             total_gb: t_gb,
             free_gb: f_gb,
             removable,
@@ -1617,8 +1812,23 @@ pub fn list_available_drives(active_root: &Path) -> Vec<DriveInfo> {
         if root.is_dir() {
             if let Some((tot, avail)) = win_get_disk_space(&root) {
                 if tot >= 268_435_456 {
-                    let lbl = format!("{}:\\", letter as char);
-                    push_cand(root, lbl, String::new(), tot, avail, letter > b'C');
+                    let (vol_name, fs_win, rem_win) = win_volume_info(&root);
+                    let lbl = if vol_name.is_empty() {
+                        format!("{}:\\", letter as char)
+                    } else {
+                        format!("{}:\\ ({})", letter as char, vol_name)
+                    };
+                    let removable = rem_win || letter > b'C';
+                    push_cand(root.clone(), lbl.clone(), fs_win.clone(), tot, avail, removable);
+                    if let Ok(rd) = fs::read_dir(&root) {
+                        for e in rd.flatten().take(48) {
+                            let sub = e.path();
+                            if sub.is_dir() && is_usb_root_candidate(&sub) {
+                                let sub_lbl = format!("{} / {}", lbl, sub.file_name().unwrap_or_default().to_string_lossy());
+                                push_cand(sub, sub_lbl, fs_win.clone(), tot, avail, removable);
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1821,9 +2031,27 @@ fn is_ignored_system_mount(d: &sysinfo::Disk) -> bool {
     #[cfg(windows)]
     for letter in b'D'..=b'Z' {
         let root = PathBuf::from(format!("{}:\\", letter as char));
-        if is_usb_data_dir(&root) { return root; }
+        if !root.is_dir() {
+            continue;
+        }
+        if is_usb_data_dir(&root) {
+            return root;
+        }
         if best_marker.is_none() && has_disk_marker(&root) {
-            best_marker = Some(root);
+            best_marker = Some(root.clone());
+        }
+        if let Ok(rd) = fs::read_dir(&root) {
+            for e in rd.flatten().take(48) {
+                let sub = e.path();
+                if sub.is_dir() {
+                    if is_usb_data_dir(&sub) {
+                        return sub;
+                    }
+                    if best_marker.is_none() && has_disk_marker(&sub) {
+                        best_marker = Some(sub);
+                    }
+                }
+            }
         }
     }
     if let Some(m) = best_marker {
@@ -3567,6 +3795,27 @@ mod tests {
             roots_with_excl.iter().all(|r| normalize_path_cmp(r) != normalize_path_cmp(&tmp)),
             "excluded root must never be returned as local map source"
         );
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn cross_platform_fs_compat_and_launcher_detection() {
+        assert_eq!(classify_fs_compat("exFAT"), "full");
+        assert_eq!(classify_fs_compat("exfat"), "full");
+        assert_eq!(classify_fs_compat("ntfs3"), "ntfs");
+        assert_eq!(classify_fs_compat("FAT32"), "fat32_4gb_limit");
+        assert_eq!(classify_fs_compat("vfat"), "fat32_4gb_limit");
+        assert_eq!(classify_fs_compat("ext4"), "linux_only");
+        assert_eq!(classify_fs_compat("btrfs"), "linux_only");
+        assert_eq!(classify_fs_compat(""), "unknown");
+
+        let tmp = std::env::temp_dir().join(format!("sig_xplat_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        assert_eq!(has_cross_platform_launchers(&tmp), (false, false));
+        fs::write(tmp.join("SIGINAK_LINUX_PORTABLE"), b"\x7fELF").unwrap();
+        fs::write(tmp.join("SIGINAK_WINDOWS.exe"), b"MZ").unwrap();
+        assert_eq!(has_cross_platform_launchers(&tmp), (true, true));
         let _ = fs::remove_dir_all(&tmp);
     }
 }

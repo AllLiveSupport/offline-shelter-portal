@@ -182,6 +182,9 @@ export interface DriveInfo {
   path: string;
   label: string;
   fs: string;
+  win_compat?: 'full' | 'ntfs' | 'fat32_4gb_limit' | 'linux_only' | 'unknown' | string;
+  has_linux_launcher?: boolean;
+  has_windows_launcher?: boolean;
   total_gb: number;
   free_gb: number;
   removable: boolean;
@@ -258,6 +261,11 @@ export interface DiagnosticsReport {
   ok: boolean;
   generated_at: number;
   usb_root: string;
+  usb_fs?: string;
+  win_compat?: 'full' | 'ntfs' | 'fat32_4gb_limit' | 'linux_only' | 'unknown' | string;
+  has_linux_launcher?: boolean;
+  has_windows_launcher?: boolean;
+  cross_platform_notes?: string[];
   disk_writable: boolean;
   disk_total_gb: number;
   disk_free_gb: number;

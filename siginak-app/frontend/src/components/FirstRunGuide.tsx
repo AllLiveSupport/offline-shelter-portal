@@ -455,7 +455,11 @@ export function FirstRunGuide({
                       </div>
                       <div className="mt-1 truncate font-mono text-[10px] text-[#94a3b8]">{d.path}</div>
                       <div className="mt-1 flex items-center justify-between font-mono text-[11px] text-[#cbd5e1]">
-                        <span>{d.fs || 'disk'} • {d.removable ? 'USB' : (isEn ? 'Local' : 'Dahili')}</span>
+                        <span>
+                          {d.fs || 'disk'} • {d.removable ? 'USB' : (isEn ? 'Local' : 'Dahili')}
+                          {d.win_compat === 'linux_only' && <span className="ml-1 text-[#fca5a5]">({isEn ? 'Hidden on Win' : 'Win Görmez'})</span>}
+                          {d.win_compat === 'full' && <span className="ml-1 text-[#56e5a9]">(Win+Linux ✓)</span>}
+                        </span>
                         <span><b className="text-[#56e5a9]">{d.free_gb.toFixed(1)}</b> / {d.total_gb.toFixed(1)} GiB</span>
                       </div>
                     </button>

@@ -1161,6 +1161,26 @@ export function SetupWizard({
                       {d.total_gb > 0 && (
                         <span className="text-[#94a3b8]">{d.free_gb} / {d.total_gb} GB {d.fs}</span>
                       )}
+                      {d.win_compat === 'full' && (
+                        <span className="rounded border border-[#10b981]/40 bg-[#10b981]/15 px-1.5 py-0.5 text-[#56e5a9]">
+                          {lang === 'en' ? 'Linux+Win ✓' : 'Linux+Win ✓'}
+                        </span>
+                      )}
+                      {d.win_compat === 'linux_only' && (
+                        <span className="rounded border border-[#ef4444]/60 bg-[#7f1d1d]/40 px-1.5 py-0.5 text-[#fecaca]" title={lang === 'en' ? 'Windows File Explorer cannot read ext4/btrfs! Use exFAT.' : 'Windows Dosya Gezgini ext4/btrfs göremez! Hem Linux hem Windows için exFAT kullanın.'}>
+                          {lang === 'en' ? '⚠ Hidden in Win' : '⚠ Windows Görmez'}
+                        </span>
+                      )}
+                      {d.win_compat === 'fat32_4gb_limit' && (
+                        <span className="rounded border border-[#f59e0b]/60 bg-[#f59e0b]/15 px-1.5 py-0.5 text-[#ffc174]">
+                          {lang === 'en' ? '⚠ 4GB FAT32 Limit' : '⚠ 4GB Limit (FAT32)'}
+                        </span>
+                      )}
+                      {(d.has_linux_launcher || d.has_windows_launcher) && (
+                        <span className="rounded border border-[#334155] bg-[#1e293b] px-1.5 py-0.5 text-[#cbd5e1]">
+                          {[d.has_linux_launcher ? 'Linux' : '', d.has_windows_launcher ? 'Win.exe' : ''].filter(Boolean).join('+')}
+                        </span>
+                      )}
                       {d.has_marker && (
                         <span className="rounded border border-[#10b981]/40 bg-[#10b981]/15 px-1.5 py-0.5 text-[#56e5a9]">
                           {t.setup.usbBadgeMarker}

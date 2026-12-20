@@ -41,7 +41,8 @@ use crate::{
         load_disk_json, load_settings_for_disk, normalize_path_cmp, open_folder_dialog,
         query_host_and_disk_metrics, read_disk_marker, sanitize_extra_archive_roots,
         save_disk_json, save_settings, save_settings_with_disk, scan_local_pdfs_roots,
-        write_disk_manifest, write_disk_marker, AiConfig, DiskMarker, PowerStatus, Supervisor,
+        sync_cross_platform_launchers, write_disk_manifest, write_disk_marker, AiConfig,
+        DiskMarker, PowerStatus, Supervisor,
     },
     WindowCmd,
 };
@@ -169,6 +170,7 @@ fn requires_lan_pin(method: &Method, path: &str) -> bool {
         || path == "/api/usb/browse"
         || path == "/api/usb/mark"
         || path == "/api/usb/refresh"
+        || path == "/api/usb/sync-launchers"
         || path == "/api/disk/repair-missing"
         || path == "/api/disk/repair-manifest"
         || path == "/api/disk/seal"
@@ -345,6 +347,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/usb/browse", post(api_usb_browse))
         .route("/api/usb/mark", post(api_usb_mark))
         .route("/api/usb/refresh", post(api_usb_refresh))
+        .route("/api/usb/sync-launchers", post(api_usb_sync_launchers))
         .route("/api/settings", get(api_get_settings).post(api_save_settings))
         .route("/api/disk-state", get(api_disk_state_get).post(api_disk_state_save))
         .route("/api/disk-state/load", post(api_disk_state_load))
@@ -1478,6 +1481,22 @@ async fn api_usb_drives(State(st): State<Arc<AppState>>) -> impl IntoResponse {
         .await
         .unwrap_or_default();
     Json(serde_json::json!({"drives": drives}))
+}
+
+async fn api_usb_sync_launchers(State(st): State<Arc<AppState>>) -> impl IntoResponse {
+    let usb_root = st.sup.lock().await.usb_root.clone();
+    let report = tokio::task::spawn_blocking(move || sync_cross_platform_launchers(&usb_root))
+        .await
+        .unwrap_or_else(|_| crate::supervisor::LauncherSyncReport {
+            ok: false,
+            updated: Vec::new(),
+            skipped: Vec::new(),
+            missing_sources: Vec::new(),
+            has_linux_launcher: false,
+            has_windows_launcher: false,
+        });
+    let snapshot = build_status_snapshot(&st).await;
+    Json(serde_json::json!({ "ok": report.ok, "report": report, "snapshot": snapshot }))
 }
 
 async fn api_usb_browse(State(st): State<Arc<AppState>>) -> impl IntoResponse {

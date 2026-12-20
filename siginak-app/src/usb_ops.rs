@@ -869,6 +869,11 @@ pub struct DiagnosticsReport {
     pub ok: bool,
     pub generated_at: u64,
     pub usb_root: String,
+    pub usb_fs: String,
+    pub win_compat: String,
+    pub has_linux_launcher: bool,
+    pub has_windows_launcher: bool,
+    pub cross_platform_notes: Vec<String>,
     pub disk_writable: bool,
     pub disk_total_gb: f64,
     pub disk_free_gb: f64,
@@ -931,6 +936,62 @@ pub fn generate_diagnostics_report(
 
     let mut checks = Vec::new();
     let mut missing_repair_ids = Vec::new();
+
+    // Cross-platform USB filesystem & Linux/Windows launcher validation
+    let disks_diag = sysinfo::Disks::new_with_refreshed_list();
+    let usb_fs = crate::supervisor::detect_fs_for_path(&disks_diag, usb_root);
+    let win_compat = crate::supervisor::classify_fs_compat(&usb_fs).to_string();
+    let (has_linux_launcher, has_windows_launcher) = crate::supervisor::has_cross_platform_launchers(usb_root);
+    let mut cross_platform_notes = Vec::new();
+    match win_compat.as_str() {
+        "linux_only" => cross_platform_notes.push(format!(
+            "Disk dosya sistemi '{usb_fs}' yalnızca Linux içindir; Windows Dosya Gezgini bu diski GÖSTERMEZ. Verileri yedekleyip exFAT kullanın."
+        )),
+        "fat32_4gb_limit" => cross_platform_notes.push(
+            "FAT32 dosya sisteminde 4 GB üzeri Wikipedia/AI/Harita dosyaları kopyalanamaz; exFAT önerilir.".into()
+        ),
+        "ntfs" => cross_platform_notes.push(
+            "NTFS Windows'ta açılır ancak Windows Hızlı Başlat / güvenli çıkarmama sonrası Linux'ta kilitlenebilir; exFAT en sorunsuzudur.".into()
+        ),
+        "full" => cross_platform_notes.push(
+            "exFAT: Hem Linux hem Windows ile tam uyumlu. Çıkarmadan önce mutlaka 'Güvenle Serbest Bırak' yapın (kirli bit koruması).".into()
+        ),
+        _ => {}
+    }
+    if !has_linux_launcher || !has_windows_launcher {
+        cross_platform_notes.push(format!(
+            "Eksik taşınabilir başlatıcılar: {} {}. Çift platform açılış için 'Başlatıcıları Eşitle' kullanın.",
+            if !has_linux_launcher { "Linux (SIGINAK_LINUX_PORTABLE)" } else { "" },
+            if !has_windows_launcher { "Windows (SIGINAK_WINDOWS.exe)" } else { "" },
+        ));
+    }
+
+    for (lid, label, rel, expected_magic) in [
+        ("launcher_linux", "Linux Taşınabilir Başlatıcı (SIGINAK_LINUX_PORTABLE)", "SIGINAK_LINUX_PORTABLE", b"\x7fELF".as_slice()),
+        ("launcher_windows", "Windows Taşınabilir Başlatıcı (SIGINAK_WINDOWS.exe)", "SIGINAK_WINDOWS.exe", b"MZ".as_slice()),
+        ("launcher_map_linux", "Linux Acil Harita (ACIL_HARITA_LINUX_PORTABLE)", "ACIL_HARITA_LINUX_PORTABLE", b"\x7fELF".as_slice()),
+        ("launcher_map_windows", "Windows Acil Harita (ACIL_HARITA_WINDOWS.exe)", "ACIL_HARITA_WINDOWS.exe", b"MZ".as_slice()),
+    ] {
+        let lp = usb_root.join(rel);
+        if lp.is_file() {
+            let sz = fs::metadata(&lp).map(|m| m.len()).unwrap_or(0);
+            let mut magic_ok = false;
+            if let Ok(mut f) = File::open(&lp) {
+                let mut hdr = vec![0u8; expected_magic.len()];
+                magic_ok = f.read_exact(&mut hdr).is_ok() && hdr.as_slice() == expected_magic;
+            }
+            checks.push(DiagnosticFileCheck {
+                id: lid.into(),
+                label: label.into(),
+                rel_path: rel.into(),
+                status: if magic_ok && sz > 1_000_000 { "ok".into() } else { "corrupt".into() },
+                size_bytes: sz,
+                expected_min_mb: 5,
+                sha256: if magic_ok && sz < 128 * 1024 * 1024 { compute_sha256(&lp).ok() } else { None },
+                detail: if magic_ok { "ELF/PE imza ve boyut doğrulandı (Windows+Linux hazır)".into() } else { "Geçersiz yürütülebilir dosya başlığı".into() },
+            });
+        }
+    }
 
     for it in catalog {
         let is_core = it.id.starts_with("runtime_")
@@ -1042,6 +1103,11 @@ pub fn generate_diagnostics_report(
         ok: corrupt_count == 0 && disk_writable,
         generated_at: now_secs(),
         usb_root: usb_root.to_string_lossy().to_string(),
+        usb_fs,
+        win_compat,
+        has_linux_launcher,
+        has_windows_launcher,
+        cross_platform_notes,
         disk_writable,
         disk_total_gb: (metrics.disk_total_gb * 10.0).round() / 10.0,
         disk_free_gb: (metrics.disk_free_gb * 10.0).round() / 10.0,

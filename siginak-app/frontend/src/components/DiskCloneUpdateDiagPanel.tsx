@@ -124,6 +124,29 @@ export function DiskCloneUpdateDiagPanel({
     }
   };
 
+  const syncCrossPlatformLaunchers = async () => {
+    setDiagMsg('');
+    try {
+      const r = await fetch('/api/usb/sync-launchers', { method: 'POST' });
+      const j = await r.json();
+      if (r.ok && j?.ok) {
+        const rep = j.report || {};
+        const upd = (rep.updated || []).join(', ') || (isEn ? 'Already up to date' : 'Zaten güncel');
+        setDiagMsg(
+          isEn
+            ? `Cross-platform launchers synced (${upd}). Linux: ${rep.has_linux_launcher ? 'OK' : 'Missing'}, Windows: ${rep.has_windows_launcher ? 'OK' : 'Missing'}`
+            : `Çapraz platform başlatıcıları güncellendi (${upd}). Linux: ${rep.has_linux_launcher ? 'Hazır ✓' : 'Eksik'}, Windows: ${rep.has_windows_launcher ? 'Hazır ✓' : 'Eksik'}`
+        );
+        runDiagnostics();
+        onRefresh();
+      } else {
+        setDiagMsg(j?.error || (isEn ? 'Launcher sync failed' : 'Başlatıcı eşitleme başarısız'));
+      }
+    } catch {
+      setDiagMsg(isEn ? 'Launcher sync error' : 'Başlatıcı eşitleme hatası');
+    }
+  };
+
   const repairMissingFromDiag = async () => {
     if (!diag?.missing_repair_ids?.length) return;
     const r = await fetch('/api/downloads/start', {
@@ -313,6 +336,9 @@ export function DiskCloneUpdateDiagPanel({
                     <Wrench className="inline h-3 w-3 mr-1" />{isEn ? `Download Missing (${diag.missing_repair_ids.length})` : `Eksikleri İndir (${diag.missing_repair_ids.length})`}
                   </button>
                 )}
+                <button type="button" onClick={syncCrossPlatformLaunchers} className="rounded border border-[#a855f7]/50 bg-[#a855f7]/15 px-2.5 py-1 font-bold text-[#e9d5ff] hover:bg-[#a855f7] hover:text-[#0b1120]">
+                  <ShieldCheck className="inline h-3 w-3 mr-1" />{isEn ? 'Sync Linux + Win Launchers' : 'Linux + Win Başlatıcı Eşitle'}
+                </button>
                 <button type="button" onClick={() => window.print()} className="rounded bg-[#10b981] px-3 py-1 font-bold text-[#0b1120]">
                   <Printer className="inline h-3.5 w-3.5 mr-1" />{isEn ? 'Export PDF / Print' : 'PDF Kaydet / Yazdır'}
                 </button>
@@ -363,6 +389,33 @@ export function DiskCloneUpdateDiagPanel({
                   <div className="font-bold text-[#cbd5e1]">{diag.free_ram_gb}/{diag.total_ram_gb} GiB • {diag.orphan_count} .part</div>
                 </div>
               </div>
+
+              {(diag.usb_fs || (diag.cross_platform_notes && diag.cross_platform_notes.length > 0)) && (
+                <div className={`rounded border p-2.5 text-[11px] space-y-1 ${
+                  diag.win_compat === 'linux_only'
+                    ? 'border-[#ef4444]/60 bg-[#7f1d1d]/30 text-[#fecaca]'
+                    : diag.win_compat === 'fat32_4gb_limit'
+                      ? 'border-[#f59e0b]/60 bg-[#f59e0b]/15 text-[#fde68a]'
+                      : 'border-[#10b981]/40 bg-[#10b981]/10 text-[#d1fae5]'
+                }`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-mono font-bold">
+                    <span>
+                      {isEn ? 'Cross-Platform USB:' : 'Çapraz Platform USB (Linux ↔ Windows):'} {diag.usb_fs || 'Bilinmiyor'} •{' '}
+                      {diag.win_compat === 'full' ? (isEn ? 'Full Compatible (exFAT)' : 'Tam Uyumlu (exFAT)')
+                        : diag.win_compat === 'linux_only' ? (isEn ? 'INVISIBLE ON WINDOWS (ext4/btrfs)' : 'WINDOWS GÖRMEZ (ext4/btrfs)')
+                          : diag.win_compat === 'fat32_4gb_limit' ? (isEn ? '4GB File Limit (FAT32)' : '4 GB Dosya Limiti (FAT32)')
+                            : diag.win_compat === 'ntfs' ? (isEn ? 'NTFS (unmount safely!)' : 'NTFS (güvenle çıkarın!)')
+                              : (isEn ? 'Local / Folder' : 'Yerel Klasör')}
+                    </span>
+                    <span>
+                      Linux: {diag.has_linux_launcher ? '✓' : '✗'} • Win.exe: {diag.has_windows_launcher ? '✓' : '✗'}
+                    </span>
+                  </div>
+                  {(diag.cross_platform_notes || []).map((n, i) => (
+                    <div key={i} className="leading-snug opacity-95">• {n}</div>
+                  ))}
+                </div>
+              )}
 
               <div className="max-h-72 overflow-y-auto rounded border border-[#1e293b]">
                 <table className="w-full text-left font-mono text-[11px]">
