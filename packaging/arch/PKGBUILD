@@ -1,0 +1,21 @@
+pkgname=siginak-portal
+pkgver=2.0.0
+pkgrel=1
+pkgdesc="SIĞINAK PORTAL — Çevrimdışı Bilgi (Kiwix), Harita, Çeviri ve Yerel Yapay Zeka Merkezi"
+arch=('x86_64')
+url="https://github.com/AllLiveSupport/offline-shelter-portal"
+license=('GPL-3.0-only')
+depends=('webkit2gtk-4.1' 'gtk3')
+options=('!strip' '!debug')
+
+package() {
+  local root_dir="${SRCDEST_ROOT:-$(cd "$startdir/../.." && pwd)}"
+  install -Dm755 "$root_dir/siginak-app/target/release/siginak-app" "$pkgdir/usr/bin/siginak-portal"
+  install -Dm755 "$root_dir/acil-harita-app/target/release/acil-harita" "$pkgdir/usr/bin/acil-harita"
+  install -Dm644 "$root_dir/packaging/assets/siginak-portal.desktop" "$pkgdir/usr/share/applications/siginak-portal.desktop"
+  install -Dm644 "$root_dir/packaging/assets/acil-harita.desktop" "$pkgdir/usr/share/applications/acil-harita.desktop"
+  install -Dm644 "$root_dir/packaging/assets/siginak-portal.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/siginak-portal.png"
+  install -Dm644 "$root_dir/packaging/assets/siginak-portal.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/siginak-portal.svg"
+  install -Dm644 "$root_dir/packaging/assets/KURULUM_OKU.txt" "$pkgdir/usr/share/doc/siginak-portal/README.txt"
+}
+

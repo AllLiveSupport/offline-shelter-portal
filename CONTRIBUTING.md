@@ -5,44 +5,49 @@
 ---
 
 <a id="tr"></a>
-## 🇹🇷 Türkçe — Katkıda Bulunma ve Link Politikası
+## 🇹🇷 Türkçe — Katkıda Bulunma ve Güvenli İçerik Politikası
 
-Bu projenin amacı internetsiz ortamda hayatta kalma, iletişim, tıp, haritalama ve yerel yapay zeka kaynaklarını **yasal, doğrulanmış ve bölgeye özgü** biçimde bir arada sunmaktır.
+SIĞINAK PORTAL projesinin amacı internetsiz ortamda hayatta kalma, haritalama, iletişim, saha tıbbı ve yerel yapay zeka araçlarını **yasal, doğrulanmış ve tamamen çevrimdışı** biçimde sunmaktır.
 
 ### Neler Ekleyebilirsiniz?
-- Resmi kurum PDF kılavuzları (AFAD, Kızılay, KEGM, FEMA, CENAPRED, МЧС vb.)
-- Açık kaynak yazılım ve Kiwix ZIM / ArchiveBox / Meshtastic / SDR güncellemeleri
-- Bölgesel telsiz frekansları, yerel bitki/sağlık uyarıları veya yeni dil edisyonları (`README.<lang>.md`)
-- Kırık bağlantı düzeltmeleri
+- `siginak-app/`, `acil-harita-app/`, `packaging/` ve `tests/` için hata düzeltmeleri, performans veya erişilebilirlik iyileştirmeleri
+- Resmi kurumların halka açık eğitim PDF bağlantıları (`AFAD`, `Türk Kızılay`, `FEMA`, `CENAPRED`, `WHO` vb.) — yalnızca doğrudan resmi kaynak URL'si olarak
+- Açık kaynak yazılım, Kiwix `.zim`, Hesperian veya kamu malı teknik arşiv güncellemeleri
+- Yerel dil/bölge rehberi iyileştirmeleri (`README*.md`) ve kırık bağlantı düzeltmeleri
 
-### Kesin Kurallar
-1. **Telifli / Korsan İçerik Yasaktır:** Ticari kitapların korsan PDF linklerini eklemeyin. Yalnızca kamu malı, Creative Commons, resmi kurum yayınları veya yasal kütüphane ödünç alma linkleri kabul edilir.
-2. **Düz Çeviri Yapmayın:** Yeni bir dil eklerken o bölgenin kendi mevzuatına, frekanslarına, acil numaralarına ve doğal tehlikelerine göre yerelleştirme yapın.
-3. **Doğrulanabilirlik:** Her yeni link ve frekans resmi bir kaynağa dayanmalıdır.
-4. **Lisans Onayı:** Pull Request göndererek katkınızın **[CC BY-SA 4.0](LICENSE)** lisansı altında yayınlanmasını kabul etmiş olursunuz.
+### Kesin Kurallar (Pull Request Açmadan Önce Kontrol Edin)
+1. **Telifli / Korsan İçerik Kesinlikle Yasaktır:** Ticari kitap PDF'leri, karma korsan torrent listeleri veya izin verilmemiş kaynakları eklemeyin. Yalnızca kamu malı, Creative Commons, açık erişim veya resmi kurum bağlantıları kabul edilir.
+2. **Ticari Uydu Görüntüsü / Özel Veri Eklemeyin:** Google, Esri, Bing, Maxar veya lisanssız ticari uydu karolarını (`.pmtiles` vb.) asla depoya yüklemeyin. Harita verileri yalnızca OpenStreetMap (`ODbL`) veya kamu malı (NASA SRTM) kaynaklı olabilir.
+3. **Büyük İkili Dosya ve Kişisel Veri Yüklemeyin:** `*.zim`, `*.gguf`, `*.pmtiles`, `*.apk`, `*.pdf`, `*.sgvault`, kişisel disk yolları (`/home/...`, `/run/media/...`), API anahtarları veya özel sertifikalar kesinlikle commit edilmemelidir (`.gitignore` kurallarını koruyun).
+4. **Düz Çeviri Yapmayın:** Yeni bir dil eklerken o bölgenin acil numaralarını, telsiz bant mevzuatını (`BTK/KEGM`, `FCC`, `Ofcom` vb.) ve doğal tehlikelerini yerelleştirin.
+5. **Çift Lisans Onayı:**
+   - Yazılım kodu, scriptler ve paketleme dosyaları (**`siginak-app/`**, **`acil-harita-app/`**, **`packaging/`**, **`tests/`**) katkılarınızı **[GNU GPL-3.0](LICENSE)** altında,
+   - Rehber ve dokümantasyon (`README*.md`, `*.md`) katkılarınızı **[CC BY-SA 4.0](LICENSE-DOCS.md)** altında yayınlamayı kabul etmiş olursunuz.
 
-### Kırık Link veya Telif / Kaldırma Talebi (Notice & Takedown)
-Herhangi bir bağlantının kaldırılmasını talep etmek veya hatalı tıbbi/teknik bilgi bildirmek için lütfen **GitHub Issue** açın; bildirilen bağlantılar incelenip en kısa sürede kaldırılır.
+### Hata, Güvenlik Açığı veya Telif Bildirimi
+Güvenlik açığı veya yanlış tıbbi/hukuki içerik ya da bağlantı kaldırma (Notice & Takedown) talebi için **[SECURITY.md](SECURITY.md)** dosyasını inceleyip GitHub Issue açabilirsiniz.
 
 ---
 
 <a id="en"></a>
-## 🇬🇧 English — Contributing & Link Policy
+## 🇬🇧 English — Contributing & Safe Content Policy
 
-This project curates **legal, verified, regionally tailored** offline survival, emergency communications, mapping, open-source web archiving, and local AI resources.
+This repository curates **legal, verified, zero-telemetry** offline survival documentation and single-binary desktop/USB software.
 
 ### What Can You Contribute?
-- Official public emergency agency PDF manuals (FEMA, AFAD, CENAPRED, MChS, Red Cross, etc.)
-- Updates for open-source tools (Kiwix, ArchiveBox, Browsertrix, Meshtastic, SatDump, Ollama, etc.)
-- Verified regional amateur radio/ISM regulations, flora/wildlife safety notes, or new localized language editions (`README.<lang>.md`)
-- Broken-link fixes
+- Bug fixes, UI/accessibility improvements, and offline engineering PRs in `siginak-app/`, `acil-harita-app/`, `packaging/`, and `tests/`
+- Official public agency disaster-preparedness links (`Ready.gov/FEMA`, `AFAD`, `Red Cross`, `WHO`, `JTS CoTCCC`, `Hesperian`, etc.) — links only, never re-hosted copyrighted files
+- Open-source tool updates (`Kiwix`, `KoboldCpp`, `whisper.cpp`, `Piper`, `Protomaps`, `Meshtastic`, `Reticulum`, `SatDump`)
+- Regional emergency handbook updates (`README*.md`) and broken-link fixes
 
-### Strict Guidelines
-1. **No Pirated / Copyrighted Files:** Do NOT submit links to pirated commercial books or copyrighted media. Only public domain, Creative Commons, official agency publications, or authorized library lending links are accepted.
-2. **Localize, Don't Just Translate:** Each language edition must reflect local emergency numbers, radio licensing/bands, natural hazards, and regional flora/fauna.
-3. **Verify Facts:** Cite authoritative official/technical documentation for any frequencies, medical ratios, or hardware recommendations.
-4. **License Agreement:** By submitting a Pull Request, you agree to license your contributions under **[CC BY-SA 4.0](LICENSE)**.
+### Strict Rules
+1. **No Pirated or Ambiguous Copyrighted Files:** Do NOT submit links to commercial book mirrors or mixed copyrighted collections. Only public domain, Creative Commons, open-access, and official agency URLs are accepted.
+2. **No Proprietary Map/Satellite Tiles:** Never commit commercial satellite imagery (Google, Esri, Bing, Maxar, etc.) or proprietary map dumps. Map layers in git must strictly rely on OpenStreetMap (`ODbL`) or public-domain elevation sources (NASA SRTM).
+3. **Keep the Repo Lean & Private-Free:** Never commit large binaries (`*.zim`, `*.gguf`, `*.pmtiles`, `*.apk`, `*.pdf`), personal vaults (`.sgvault`), private keys, or local developer paths.
+4. **Localize, Don't Just Translate:** Adapt emergency numbers, amateur/ISM radio laws, and regional biological/weather hazards per region.
+5. **Dual-License Agreement:** By submitting a Pull Request, you license:
+   - Software source code & build scripts under **[GNU GPL-3.0](LICENSE)**, and
+   - Handbook & documentation prose under **[CC BY-SA 4.0](LICENSE-DOCS.md)**.
 
-### Takedown / Correction Requests
-Copyright holders, agencies, or contributors requesting removal of an external link or correction of an error can open a **GitHub Issue**, and it will be addressed promptly.
-
+### Takedown, Medical Errata & Security Reports
+Please review **[SECURITY.md](SECURITY.md)** and open a GitHub Issue or Private Security Advisory as appropriate.

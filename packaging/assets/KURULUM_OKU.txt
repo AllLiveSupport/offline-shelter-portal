@@ -1,0 +1,21 @@
+SIĞINAK PORTAL v2.0.0 — Çevrimdışı Bilgi, Harita, Çeviri & Yapay Zeka Paketi
+===========================================================================
+
+1. USB / Taşınabilir Kullanım (Önerilen):
+   - SIGINAK_LINUX (Linux) veya SIGINAK_WINDOWS.exe (Windows) dosyasını doğrudan
+     USB kök dizinine (01_KIWIX_ZIM_ARSIVI, 02_HARITALAR_VE_POI yanına) koyup çalıştırın.
+   - Uygulama USB dizinini otomatik algılar; ilk kez sıfırdan kuruyorsanız
+     "Kurulum & İndirme (16-512G)" sekmesinden istediğiniz paketleri indirebilirsiniz.
+
+2. Kurulum Paketleri:
+   - Windows Installer : SIGINAK_PORTAL-2.0.0-win64-setup.exe
+   - Windows Taşınabilir: SIGINAK_WINDOWS.exe + ACIL_HARITA_WINDOWS.exe (ve .zip)
+   - Debian/Ubuntu/Pardus: sudo apt install ./siginak-portal_2.0.0_amd64.deb
+   - Fedora/RHEL/openSUSE: sudo dnf install ./siginak-portal-2.0.0-1.x86_64.rpm
+   - Arch/CachyOS/Manjaro: sudo pacman -U ./siginak-portal-2.0.0-1-x86_64.pkg.tar.zst
+   - Evrensel Linux AppImage: chmod +x SIGINAK_PORTAL-2.0.0-x86_64.AppImage && ./SIGINAK_PORTAL-2.0.0-x86_64.AppImage
+   - Evrensel Linux Arşiv: siginak-portal-2.0.0-linux-x86_64.tar.gz
+
+Not: Linux'ta kurulu sürüm için libwebkit2gtk-4.1 ve gtk3 sistem kütüphaneleri gerekir.
+Windows'ta Microsoft Edge WebView2 Runtime (Windows 10/11'de yerleşik) kullanılır.
+

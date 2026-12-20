@@ -1,14 +1,66 @@
-# 🛡️ COMPLETE OFFLINE SURVIVAL & KNOWLEDGE SYSTEM (EN — US / UK / CA / AU Edition)
+# 🛡️ SIĞINAK PORTAL / OFFLINE SURVIVAL & KNOWLEDGE SYSTEM (EN — US / UK / CA / AU Edition)
 
 > 🌐 **Languages:** [🇹🇷 Türkçe](README.md) · **🇬🇧🇺🇸 English** · [🇪🇸 Español](README.es.md) · [🇷🇺 Русский](README.ru.md)  
-> ⚖️ **Legal Notice:** [DISCLAIMER.md](DISCLAIMER.md) · 📜 **License:** [CC BY-SA 4.0](LICENSE)
+> ⚖️ **Legal Notice:** [DISCLAIMER.md](DISCLAIMER.md) · 🔐 **Security & Takedown:** [SECURITY.md](SECURITY.md) · 📜 **Licenses:** [Code: GNU GPL-3.0](LICENSE) · [Docs: CC BY-SA 4.0](LICENSE-DOCS.md) · 🙏 **Credits:** [CREDITS.md](CREDITS.md)
 
-[![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC_BY--SA_4.0-lightgrey.svg)](https://creativecommons.org/licenses/by-sa/4.0/)
+[![Code License: GPL v3](https://img.shields.io/badge/Code%20License-GPLv3-blue.svg)](LICENSE)
+[![Docs License: CC BY-SA 4.0](https://img.shields.io/badge/Docs%20License-CC%20BY--SA%204.0-lightgrey.svg)](LICENSE-DOCS.md)
+[![Maps Data: OpenStreetMap ODbL](https://img.shields.io/badge/Map%20Data-OSM%20ODbL%20%2B%20SRTM%20PD-green.svg)](02_HARITALAR_VE_POI/Web_Harita/data/README.md)
+[![Offline First: Zero Telemetry](https://img.shields.io/badge/Telemetry-Zero%20%2F%20Air--Gap-orange.svg)](SECURITY.md)
 
 > [!CAUTION]
-> **LEGAL, MEDICAL & TELECOM DISCLAIMER:** This guide is for educational and disaster-preparedness reference only; it is not medical, legal, or emergency-response advice. In real emergencies, call `911` (US/CA), `999`/`112` (UK/EU), or `000` (AU). Radio transmissions are regulated by FCC, Ofcom, ISED, and ACMA—never transmit illegally. External links are third-party archives not hosted or warranted by this repository. Uncensored/abliterated local AI models can hallucinate; always verify critical facts against peer-reviewed/official manuals. Full text: **[DISCLAIMER.md](DISCLAIMER.md)**.
+> **LEGAL, MEDICAL & TELECOM DISCLAIMER:** This software and guide are provided strictly for educational and disaster-preparedness reference; they do not constitute licensed medical, pharmaceutical, legal, or emergency advice. In emergencies, dial `911` (US/CA), `999`/`112` (UK/EU), or `000` (AU). Radio & LoRa transmitters are governed by FCC, Ofcom, ISED, ACMA, and BTK/KEGM—encrypted traffic on amateur radio bands is unlawful in most jurisdictions. Medication/flora databases and local/uncensored LLMs can hallucinate or misread barcodes/scans—never consume wild plants/fungi based solely on software or AI output. External links point only to public/official or open-access sources not hosted here. Full text: **[DISCLAIMER.md](DISCLAIMER.md)**.
 
-**Scenario:** The internet, cellular networks, and electrical grid have collapsed. All you have is pre-prepared offline digital/physical archives, solar/battery power, and off-grid radio hardware. A complete resilience blueprint tailored for English-speaking regions (North America, UK, Australia/NZ).
+**Scenario:** The internet, cellular networks, and electrical grid have failed. All you have is a pre-prepared portable USB/SSD archive, solar/LiFePO4 power, and off-grid radios. A 10-layer resilience blueprint paired with a zero-telemetry cross-platform offline desktop portal.
+
+---
+
+## 💻 SIĞINAK PORTAL (`siginak-app`) & Standalone Offline Map (`acil-harita-app`)
+
+Beyond a static markdown handbook, this repository includes a full **single-binary offline command portal** for **Linux (`x86_64` & `ARM64` Headless SBC)**, **Windows (`x86_64`)**, and **local Wi-Fi mobile browsers**:
+
+### Core Capabilities
+- **Smart First-Run Kit & USB Setup Wizard (`16 GB – 1 TB / MAX`):** Detects drive capacity (in GiB vs retail GB) and builds tailored kits (`Disaster`, `Medical`, `Education`, `Kiosk`, `Full Archive`) while preserving 10% free disk safety headroom. Features multi-mirror HTTP + native **BitTorrent P2P** downloading, "Fit-to-Space" priority planning, `.torrent` export for remote PCs, automatic hotplug disk recognition, and missing runtime auto-repair.
+- **Offline Knowledge, OCR, Neural Translation & Hands-Free Voice AI:**
+  - **Kiwix + Universal Search + LAN OPDS:** Serves Wikipedia, Wikimed, iFixit, PhET, Project Gutenberg, and TED `.zim` archives offline.
+  - **PDF Reader & Multi-Core OCR:** `PDF.js` reader paired with `PyMuPDF + Tesseract + OCRmyPDF` to convert scanned PDFs into searchable documents (`_OTOMATIK_OCR`).
+  - **Bidirectional 9-Language NMT (`Argos Translate` / `CTranslate2`):** Instant inline translation when selecting text inside PDFs.
+  - **Hybrid PDF RAG (`FTS5` + `BGE-M3`) & Local LLM/Vision (`KoboldCpp`):** `Qwen3 / Qwen3.5`, `MedGemma 2`, `Phi-4-mini`, `Dolphin`, plus **Hands-Free Voice Mode (`whisper.cpp` STT + `Piper` EN/TR TTS)**.
+- **Offline Turkey Emergency Atlas (`81 Provinces / 207,926 POIs`) & World Layers:**
+  - Includes an **already-embedded, repository-ready** OpenStreetMap + NASA SRTM Turkey emergency atlas (`web_harita_core.tar.gz` + `02_HARITALAR_VE_POI/Web_Harita/`) that runs out of the box without any multi-GB download (`© OpenStreetMap contributors ODbL`, `NASA/USGS SRTM Public Domain`).
+  - Supports **MGRS / UTM / DD** coordinates, **GPX / KMZ / ATAK `.cot`** export, obstacle-aware **A\* street routing**, **SRTM DEM hillshade & RF Line-of-Sight (LoS)**, Map Field Journal, Sun Compass, and optional Protomaps `.pmtiles` (`world_cities_z0_z8`, `emea_street_z0_z14`, `GeoNames FTS5`).
+- **BioMed, Encrypted Health Vault & Document Studio:**
+  - **Offline Pill & GS1 DataMatrix Scanner (`pill_catalog.db` + `ZXing WASM`):** Searches OpenFDA NDC, NIH Pillbox, and Turkish İTS catalogs *(informational reference only)*.
+  - **Flora & Fungi Toxicology (`flora_fungi.db`):** Cross-checks DanishFungi data with lethal lookalike warnings.
+  - **Client-Side AES-256-GCM Family Health Vault (`.sgvault`) + FHIR + Printable QR Emergency Cards**, START Triage & CBRN calculators, and printable Disaster Document Studio.
+- **Radio, SDR, Mesh & Storage Utilities:**
+  - **Meshtastic (`TAKPacket` CASEVAC) + Reticulum (`RNS/LXMF`) + SatDump (`Meteor-M2` LRPT) + Morse / RF Electronics Lab**.
+  - Bundled **`IT-Tools`** (`/it-tools/`) and **`CyberChef`** (`/cyberchef/`), PIN-gated **LAN Wi-Fi Hotspot & QR Community Board**, Teacher/Supervisor PIN **Kiosk Mode**, **Disk Clone Sync**, **Ed25519 + SHA-256 signed `.siginak-update`** bundles, printable **PDF Diagnostic Reports**, and **Ventoy Dual-Partition Rescue USB** guides.
+
+### What Is Included in Git vs Excluded (Map & Data Hygiene)
+- **Tracked in Git (~53 MiB total, every file `< 9 MiB`):** Source code ([`siginak-app/`](siginak-app/), [`acil-harita-app/`](acil-harita-app/)), installers/CI ([`packaging/`](packaging/), [`.github/`](.github/)), air-gap tests ([`tests/`](tests/)), and the lightweight OSM/SRTM Turkey emergency atlas ([`02_HARITALAR_VE_POI/Web_Harita/`](02_HARITALAR_VE_POI/Web_Harita/) + `web_harita_core.tar.gz`).
+- **Excluded via [`.gitignore`](.gitignore):** Multi-GB user archives (`.zim`, `.gguf`, `.onnx`, `.apk`, `.pdf`), local runtime state (`SIGINAK_DURUM/`), large OSM `.pmtiles`/route graphs (`turkey_vector.pmtiles` ~1.2 GB, `turkey_routes.bin` ~183 MB, `emea_street_z0_z14.pmtiles` ~28 GB — fetched via Portal or see [Web_Harita/data/README.md](02_HARITALAR_VE_POI/Web_Harita/data/README.md)). *Third-party commercial satellite tiles (`turkey_satellite.pmtiles`, ~3.7 GB) are never uploaded to GitHub due to copyright restrictions and asset size limits.*
+
+### Build & Test from Source
+```bash
+# 1) Build & typecheck Zero-CDN frontend
+cd siginak-app/frontend
+npm ci && npx tsc --noEmit && npm run build
+cd ../..
+
+# 2) Run Rust unit tests
+cargo test --manifest-path siginak-app/Cargo.toml
+cargo test --manifest-path acil-harita-app/Cargo.toml
+
+# 3) Build desktop release binaries (Linux requires libwebkit2gtk-4.1-dev libgtk-3-dev)
+cargo build --release --manifest-path siginak-app/Cargo.toml
+cargo build --release --manifest-path acil-harita-app/Cargo.toml
+
+# 4) Headless ARM64 / Raspberry Pi SBC build (zero GUI/GTK deps)
+cargo build --release --no-default-features --manifest-path siginak-app/Cargo.toml
+
+# 5) Full multi-distro/Windows packaging: see packaging/package_in_container.sh & .github/workflows/build.yml
+```
 
 ---
 
@@ -229,21 +281,21 @@ ollama pull qwen3:8b-instruct-abliterated && ollama pull mxbai-embed-large
 ---
 
 <a id="layer-5"></a>
-## 📖 LAYER 5 — Free Public-Domain Survival, Medical & Technical PDF Libraries
+## 📖 LAYER 5 — Official Agency, Public-Domain & Open-License PDF Libraries
 
-| Resource | Content | Direct URL |
-|----------|---------|------------|
-| **Survivor Library** | 13,000+ public-domain PDFs: agriculture, medicine, blacksmithing, chemistry, carpentry | https://www.survivorlibrary.com/library-download.html |
-| **The Swiss Bay Survival** | Bushcraft, emergency preparedness & self-reliance PDF directory | https://theswissbay.ch/pdf/Books/Survival/ |
-| **True Prepper Library** | US Military manuals, radiation & first aid PDFs | https://www.trueprepper.com/library/ |
-| **PS-Survival & Seasoned Citizen** | Categorized homesteading, medical & field manuals | https://ps-survival.com · https://seasonedcitizenprepper.com |
-| **CD3WD (Appropedia)** | Appropriate tech, water engineering & farming | https://www.appropedia.org/CD3WD |
-| **GitHub Awesome Survival** | Index of "The Ark" torrent & PDF vaults | https://github.com/alx-xlx/a-list-awesome-survival-survivors-books-guides |
-| **Hesperian Health Guides** | *Where There Is No Doctor*, *Where There Is No Dentist*, *Midwives* (free PDFs) | https://hesperian.org/books-and-resources/ · https://archive.org/details/wherethereisnodo0000wern |
-| **US Army Survival & Medical** | `FM 3-05.70 (FM 21-76)`, `FM 4-25.11`, `TC 4-02.3`, *Emergency War Surgery* | https://archive.org/details/UsArmyFirstAidManualFm4-25.11 · https://armypubs.army.mil/ |
+> [!NOTE]
+> **Copyright & Link Policy:** No third-party copyrighted PDFs are hosted in this repository. Only official public-agency educational guides, Creative Commons / open-access textbooks, and verified public-domain libraries are linked below.
+
+| Resource | Content & Provenance | Direct URL |
+|----------|----------------------|------------|
+| **Survivor Library** | 13,000+ public-domain (pre-1923 & government) PDFs: agriculture, medicine, blacksmithing, chemistry | https://www.survivorlibrary.com/library-download.html |
+| **CD3WD (Appropedia)** | Open appropriate technology, water engineering & farming archive | https://www.appropedia.org/CD3WD |
+| **Lessons In Electric Circuits** | 6-volume open electronics & electrical engineering textbooks (*Design Science License*) | https://www.ibiblio.org/kuphaldt/electricCircuits/ |
+| **Hesperian Health Guides** | *Where There Is No Doctor*, *Where There Is No Dentist*, *Midwives* (open health PDFs) | https://hesperian.org/books-and-resources/ |
+| **US Army & Navy Public Domain** | `FM 3-05.70`, `FM 4-25.11`, `TC 4-02.3`, `NEETS` Modules (17 U.S.C. § 105 Public Domain) | https://armypubs.army.mil/ · https://archive.org/details/UsArmyFirstAidManualFm4-25.11 · https://archive.org/details/NEETSModule01 |
 | **Wilderness & Tactical Medicine** | Aerie, Utah Wild Med U / AWLS, WEM, WMS Guidelines, **JTS CoTCCC (MARCH PAWS)** | https://www.aeriemedicine.com/textbook · https://awls.online · https://www.worldextrememedicine.com/education/free-resources · https://wms.org/wem/guidelines · https://jts.health.mil/index.cfm/PI_CPGs/cpgs |
-| **Nuclear War Survival Skills** | Cresson Kearny (1987 Public Domain PDF — fallout meters, shelters) | https://archive.org/details/NuclearWarSurvivalSkillsCressonKearny1987 · http://www.oism.org/nwss/ · https://www.survivorlibrary.com/library/nuclear-war-survival-skills.pdf |
-| **FEMA & Preparedness** | FEMA *Are You Ready?* PDF · LDS Preparedness Manual · Gutenberg · FAO | https://www.ready.gov/sites/default/files/2021-11/are-you-ready-guide.pdf · https://archive.org/details/lds-preparedness-manual · https://www.gutenberg.org · https://www.fao.org/publications |
+| **Nuclear War Survival Skills** | Cresson Kearny (ORNL 1987 Public Domain PDF — fallout meters, shelters) | https://archive.org/details/NuclearWarSurvivalSkillsCressonKearny1987 · http://www.oism.org/nwss/ · https://www.survivorlibrary.com/library/nuclear-war-survival-skills.pdf |
+| **FEMA, Gutenberg & FAO** | FEMA *Are You Ready?* PDF · Project Gutenberg public-domain classics · UN FAO Manuals | https://www.ready.gov/sites/default/files/2021-11/are-you-ready-guide.pdf · https://www.gutenberg.org · https://www.fao.org/publications |
 | **ARRL Amateur Radio Books** | Antenna Book, License Manuals & Operating Guides | https://www.arrl.org/shop/books |
 
 ---
@@ -300,5 +352,5 @@ ollama pull qwen3:8b-instruct-abliterated && ollama pull mxbai-embed-large
 3. **Week 3:** Load USB SSD with portable **Ollama** (`qwen3:8b-instruct-abliterated`, `mxbai-embed-large`) + **Open WebUI** RAG over your PDFs + **PocketPal AI** on mobile.
 4. **Week 4:** Deploy 2x **Meshtastic** nodes + study for **FCC/Ofcom/ISED/ACMA** exam + stock **Sawyer** filter, **ORS** ingredients, 3–6 mo meds, heirloom seeds, DIY Faraday cage, and LiFePO4 solar power.
 
-> **Legal Reminder:** Review [DISCLAIMER.md](DISCLAIMER.md) before applying any field, medical, or RF procedures. Pull requests and dead-link reports welcome!
+> **Legal & Security Reminder:** Review [DISCLAIMER.md](DISCLAIMER.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) before use. Pull requests, medical errata, and dead-link/takedown reports are always welcome.
 

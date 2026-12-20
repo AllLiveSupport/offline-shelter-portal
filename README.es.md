@@ -1,9 +1,10 @@
 # 🛡️ SISTEMA COMPLETO DE SUPERVIVENCIA Y CONOCIMIENTO OFFLINE (ES — España y Latinoamérica)
 
 > 🌐 **Idiomas:** [🇹🇷 Türkçe](README.md) · [🇬🇧🇺🇸 English](README.en.md) · **🇪🇸 Español** · [🇷🇺 Русский](README.ru.md)  
-> ⚖️ **Aviso Legal:** [DISCLAIMER.md](DISCLAIMER.md) · 📜 **Licencia:** [CC BY-SA 4.0](LICENSE)
+> ⚖️ **Aviso Legal:** [DISCLAIMER.md](DISCLAIMER.md) · 🔐 **Seguridad:** [SECURITY.md](SECURITY.md) · 📜 **Licencias:** [Código: GPL-3.0](LICENSE) · [Guía: CC BY-SA 4.0](LICENSE-DOCS.md) · 🙏 **Créditos:** [CREDITS.md](CREDITS.md)
 
-[![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC_BY--SA_4.0-lightgrey.svg)](https://creativecommons.org/licenses/by-sa/4.0/)
+[![Code License: GPL v3](https://img.shields.io/badge/Code%20License-GPLv3-blue.svg)](LICENSE)
+[![Docs License: CC BY-SA 4.0](https://img.shields.io/badge/Docs%20License-CC%20BY--SA%204.0-lightgrey.svg)](LICENSE-DOCS.md)
 
 > [!CAUTION]
 > **DESCARGO DE RESPONSABILIDAD MÉDICO, LEGAL Y DE RADIO:** Esta guía tiene fines exclusivamente educativos y de preparación ante emergencias; no sustituye atención médica, asesoría legal ni servicios oficiales (`112` en España/UE, `911` en México/América). Las transmisiones de radio están reguladas por **URE / Telecomunicaciones** (España), **IFT** (México), **ENACOM** (Argentina), **SUBTEL** (Chile), etc. Los enlaces externos pertenecen a terceros y no están alojados ni garantizados por este repositorio. Los modelos de IA local pueden generar errores ("alucinaciones"); verifica siempre cualquier dato crítico con manuales oficiales. Ver texto completo: **[DISCLAIMER.md](DISCLAIMER.md)**.
@@ -212,11 +213,9 @@ En **Open WebUI** (`ghcr.io/open-webui/open-webui:main`), configura Embedding: `
 | **Hesperian en Español** | *Dónde no hay doctor*, *Dónde no hay dentista*, *Un libro para parteras* (PDFs gratuitos oficiales) | https://hesperian.org/books-and-resources/spanish/ · https://hesperian.org/books-and-resources/ |
 | **CENAPRED (México)** | Guías oficiales en PDF: sismos, volcanes, huracanes, Plan Familiar de Protección Civil | https://www.cenapred.gob.mx/es/Publicaciones/ |
 | **Protección Civil España & URE** | Guías de autoprotección ciudadana y manuales de radioaficionados | https://www.ure.es · Protección Civil (`proteccioncivil.es`) |
-| **Survivor Library** | +13.000 PDFs de dominio público: agricultura, herrería, medicina, carpintería, química | https://www.survivorlibrary.com/library-download.html |
-| **The Swiss Bay Survival** | Biblioteca ordenada de bushcraft, medicina y autosuficiencia | https://theswissbay.ch/pdf/Books/Survival/ |
-| **True Prepper / PS-Survival / CD3WD** | Manuales militares, supervivencia y tecnología apropiada | https://www.trueprepper.com/library/ · https://ps-survival.com · https://www.appropedia.org/CD3WD |
-| **GitHub Awesome Survival** | Índice maestro de archivos y torrents | https://github.com/alx-xlx/a-list-awesome-survival-survivors-books-guides |
-| **Manuales Militares y Medicina (EN)** | `FM 3-05.70`, `FM 4-25.11`, `Nuclear War Survival Skills`, `JTS TCCC`, `Aerie`, `AWLS`, `FEMA` | https://archive.org/details/UsArmyFirstAidManualFm4-25.11 · https://archive.org/details/NuclearWarSurvivalSkillsCressonKearny1987 · https://jts.health.mil/index.cfm/PI_CPGs/cpgs · https://www.ready.gov/sites/default/files/2021-11/are-you-ready-guide.pdf |
+| **Survivor Library & CD3WD** | +13.000 PDFs de dominio público (agricultura, medicina, oficio) y tecnología apropiada | https://www.survivorlibrary.com/library-download.html · https://www.appropedia.org/CD3WD |
+| **Lessons In Electric Circuits** | 6 volúmenes abiertos de electricidad y electrónica *(Design Science License)* | https://www.ibiblio.org/kuphaldt/electricCircuits/ |
+| **Manuales Militares y Medicina (EN)** | `FM 3-05.70`, `FM 4-25.11`, `Nuclear War Survival Skills`, `JTS TCCC`, `Aerie`, `AWLS`, `FEMA` | https://armypubs.army.mil/ · https://archive.org/details/UsArmyFirstAidManualFm4-25.11 · https://archive.org/details/NuclearWarSurvivalSkillsCressonKearny1987 · https://jts.health.mil/index.cfm/PI_CPGs/cpgs · https://www.ready.gov/sites/default/files/2021-11/are-you-ready-guide.pdf |
 | **Gutenberg & FAO** | Libros clásicos y manuales agrícolas/riego de la ONU | https://www.gutenberg.org · https://www.fao.org/publications |
 
 ---

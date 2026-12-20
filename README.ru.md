@@ -1,9 +1,10 @@
 # 🛡️ ПОЛНАЯ АВТОНОМНАЯ СИСТЕМА ВЫЖИВАНИЯ И ЗНАНИЙ (RU — Россия и СНГ)
 
 > 🌐 **Языки:** [🇹🇷 Türkçe](README.md) · [🇬🇧🇺🇸 English](README.en.md) · [🇪🇸 Español](README.es.md) · **🇷🇺 Русский**  
-> ⚖️ **Правовая оговорка:** [DISCLAIMER.md](DISCLAIMER.md) · 📜 **Лицензия:** [CC BY-SA 4.0](LICENSE)
+> ⚖️ **Правовая оговорка:** [DISCLAIMER.md](DISCLAIMER.md) · 🔐 **Безопасность:** [SECURITY.md](SECURITY.md) · 📜 **Лицензии:** [Код: GPL-3.0](LICENSE) · [Гайд: CC BY-SA 4.0](LICENSE-DOCS.md) · 🙏 **Источники:** [CREDITS.md](CREDITS.md)
 
-[![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC_BY--SA_4.0-lightgrey.svg)](https://creativecommons.org/licenses/by-sa/4.0/)
+[![Code License: GPL v3](https://img.shields.io/badge/Code%20License-GPLv3-blue.svg)](LICENSE)
+[![Docs License: CC BY-SA 4.0](https://img.shields.io/badge/Docs%20License-CC%20BY--SA%204.0-lightgrey.svg)](LICENSE-DOCS.md)
 
 > [!CAUTION]
 > **ЮРИДИЧЕСКОЕ И МЕДИЦИНСКОЕ ПРЕДУПРЕЖДЕНИЕ:** Данное руководство носит исключительно образовательный и справочный характер и не заменяет консультацию врача, юриста или вызов экстренных служб (`112`, `103`, `101`, МЧС). Работа в радиоэфире регулируется законодательством (в РФ — ГРЧЦ, ГКРЧ, Роскомнадзор); передача без категории, превышение мощности или шифрование на любительских диапазонах незаконны. Внешние ссылки ведут на сторонние ресурсы, не контролируемые авторами репозитория. Локальные ИИ-модели способны галлюцинировать — всегда сверяйте критические советы с официальными медицинскими справочниками. Полный текст: **[DISCLAIMER.md](DISCLAIMER.md)**.
@@ -226,12 +227,10 @@ ollama pull qwen3:8b-instruct-abliterated && ollama pull mxbai-embed-large
 |--------|------------|---------------|
 | **МЧС России** | Официальные памятки по безопасности при ЧС, клещах, пожарах, паводках | Искать в разделах «Памятки / Буклеты» региональных ГУ МЧС (`mchs.gov.ru`) |
 | **СРР и ГРЧЦ** | Методички для сдачи экзамена на категории и частотные планы РФ | https://srr.ru · https://grfc.ru |
-| **«Там, где нет врача» (Hesperian)** | Всемирно известный полевой медицинский справочник и другие издания Hesperian | https://hesperian.org/books-and-resources/ · https://archive.org/details/wherethereisnodo0000wern |
-| **Survivor Library** | Более 13 000 PDF в общественном достоянии: сельское хозяйство, кузнечное дело, медицина, химия | https://www.survivorlibrary.com/library-download.html |
-| **The Swiss Bay Survival** | Архив книг по бушкрафту, медицине и выживанию | https://theswissbay.ch/pdf/Books/Survival/ |
-| **True Prepper / PS-Survival / CD3WD** | Военные наставления, инженерия воды и автономное хозяйство | https://www.trueprepper.com/library/ · https://ps-survival.com · https://www.appropedia.org/CD3WD |
-| **GitHub Awesome Survival** | Сводный индекс крупнейших торрент-архивов выживания | https://github.com/alx-xlx/a-list-awesome-survival-survivors-books-guides |
-| **Военная и полевая медицина (EN)** | `FM 3-05.70`, `FM 4-25.11`, `Nuclear War Survival Skills` (Керни), `JTS TCCC`, `Aerie`, `AWLS` | https://archive.org/details/UsArmyFirstAidManualFm4-25.11 · https://archive.org/details/NuclearWarSurvivalSkillsCressonKearny1987 · https://jts.health.mil/index.cfm/PI_CPGs/cpgs · https://www.aeriemedicine.com/textbook · https://awls.online |
+| **«Там, где нет врача» (Hesperian)** | Всемирно известный полевой медицинский справочник и другие открытые издания Hesperian | https://hesperian.org/books-and-resources/ |
+| **Survivor Library и CD3WD** | Более 13 000 PDF в общественном достоянии (сельское хозяйство, медицина, ремёсла) | https://www.survivorlibrary.com/library-download.html · https://www.appropedia.org/CD3WD |
+| **Lessons In Electric Circuits** | 6 открытых томов по электротехнике и электронике (*Design Science License*) | https://www.ibiblio.org/kuphaldt/electricCircuits/ |
+| **Военная и полевая медицина (EN)** | `FM 3-05.70`, `FM 4-25.11`, `Nuclear War Survival Skills` (Керни), `JTS TCCC`, `Aerie`, `AWLS`, `FEMA` | https://armypubs.army.mil/ · https://archive.org/details/UsArmyFirstAidManualFm4-25.11 · https://archive.org/details/NuclearWarSurvivalSkillsCressonKearny1987 · https://jts.health.mil/index.cfm/PI_CPGs/cpgs · https://www.aeriemedicine.com/textbook · https://awls.online · https://www.ready.gov/sites/default/files/2021-11/are-you-ready-guide.pdf |
 | **Gutenberg и ФАО ООН** | Классические книги и руководства ФАО по сельскому хозяйству | https://www.gutenberg.org · https://www.fao.org/publications |
 
 ---

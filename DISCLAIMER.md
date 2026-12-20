@@ -8,17 +8,24 @@
 ## 🇹🇷 Türkçe — Yasal Uyarı, Tıbbi Sorumluluk Reddi ve Telif Politikası
 
 1. **Sadece Bilgilendirme ve Eğitim Amaçlıdır (Profesyonel Tavsiye Değildir):**
-   Bu depodaki tüm bilgiler, listeler, komutlar, tıbbi notlar, bitki/hayvan tanımları ve acil durum protokolleri yalnızca **genel bilgilendirme ve afet hazırlığı eğitimi** amaçlıdır. Hiçbir şekilde lisanslı bir hekim, acil tıp teknisyeni, hukukçu, telsiz mühendisi veya arama-kurtarma uzmanının yerini almaz. Gerçek bir acil durumda derhal **112** veya yetkili resmi kurumlara başvurun.
-2. **Tıbbi, Kimyasal, Botanik ve Hayatta Kalma Riskleri:**
-   İlaç kullanımı, ev yapımı ORS solüsyonu, su klorlama, yara bakımı, yabani bitki/mantar toplama veya saha barınağı yapımı ciddi sağlık ve hayati riskler taşır. Yanlış uygulama zehirlenmeye, enfeksiyona veya ölüme yol açabilir. Tüm sorumluluk uygulayan kullanıcıya aittir.
-3. **Telsiz, Frekans ve Telekomünikasyon Mevzuatı:**
-   Bu rehberde yer alan frekans ve cihaz bilgileri yerel yasalara tabiidir. Türkiye'de **BTK** ve **KEGM** düzenlemelerine göre lisanssız amatör frekans yayını yapmak, yasal güç/görev çevrimi sınırlarını aşmak veya amatör bantlarda şifreli haberleşme yapmak suçtur. Kullanıcı, bulunduğu ülkenin telekomünikasyon yasalarına uymakla yükümlüdür.
-4. **Yapay Zeka (LLM) Halüsinasyon Uyarısı:**
-   Yerel ve sansürsüz ("abliterated" / fine-tune) yapay zeka modelleri teknik, kimyasal, tıbbi veya botanik konularda yanlış ("halüsinasyon") veya tehlikeli yanıtlar üretebilir. Çıktıları ASLA doğrulamadan gerçek hayatta uygulamayın; daima hakemli veya resmi kılavuzlarla teyit edin.
-5. **Üçüncü Taraf Linkler, Telif Hakkı ve "Notice & Takedown" (Uyar-Kaldır):**
-   Bu depo yalnızca kamuya açık bilgi kaynaklarına işaret eden bir indekstir; dış web siteleri, ayna sunucular, PDF dosyaları, ZIM arşivleri veya model ağırlıkları tarafımızca barındırılmaz, kontrol edilmez ve garanti edilmez. Ticari/telifli eserlerin yasal yollarla satın alınması veya kütüphanelerden ödünç alınması önerilir. Telif hakkı sahibi veya resmi bir kurum, hak ihlali şüphesiyle bir bağlantının kaldırılmasını talep ederse GitHub Issue üzerinden bildirimde bulunduğunda ilgili bağlantı derhal kaldırılır.
-6. **"OLDUĞU GİBİ" (AS-IS) ve Sorumluluk Sınırı:**
-   Bu içerik hiçbir açık veya zımni garanti olmaksızın **"OLDUĞU GİBİ"** sunulmaktadır. Yazarlar ve katkıda bulunanlar; kullanım, yanlış kullanım, veri kaybı, ekipman arızası, hukuki yaptırım, yaralanma veya maddi/manevi zararlardan hiçbir koşulda sorumlu tutulamaz.
+   Bu depodaki tüm bilgiler, yazılımlar, haritalar, tıbbi modüller ve acil durum protokolleri yalnızca **genel bilgilendirme ve afet hazırlığı eğitimi** amaçlıdır. Hiçbir şekilde lisanslı bir hekim, eczacı, acil tıp teknisyeni, hukukçu, telsiz mühendisi veya arama-kurtarma uzmanının yerini almaz. Gerçek bir acil durumda derhal **112** veya yetkili resmi kurumlara başvurun.
+2. **İlaç, Barkod Okuyucu, Botanik ve Tıbbi Riskler:**
+   - **İlaç & İTS Barkod Veritabanı (`pill_catalog.db`):** Çevrimdışı ilaç kataloğu ve GS1 karekod/tablet arama özelliği yalnızca referans bilgilendirme sunar. Barkod/kamera taraması hatalı okuyabilir; veriler güncelliğini yitirebilir. **Dozaj, alerji, hamilelik veya ilaç etkileşimi** konusunda doktor veya eczacı onayı olmadan ilaç kullanmayın; son kullanma tarihi geçmiş sıvı, insülin, tetrasiklin, epinefrin veya nitrogliserini kesinlikle kullanmayın.
+   - **Bitki ve Mantar Kataloğu (`flora_fungi.db`):** Doğadaki yenilebilir mantar ve bitkilerin **ölümcül zehirli benzerleri** (*Amanita phalloides*, *Conium maculatum* vb.) vardır. Hiçbir çevrimdışı veritabanı, fotoğraf karşılaştırması veya yapay zeka yanıtına güvenerek yabani bitki/mantar tüketmeyin.
+3. **Çevrimdışı Harita, SRTM Arazi Yükseltisi ve Rotalama Sınırları:**
+   Çevrimdışı OpenStreetMap vektör/POI verileri ve A\* rota motoru afet öncesi statik yol verisine dayanır. Deprem, sel, heyelan, yıkılmış köprü, güvenlik kordonu veya enkaz nedeniyle **önerilen yol gerçekte kapalı veya tehlikeli olabilir**; arazi ve trafik tabelaları daima yazılımdan üstündür. SRTM görüş hattı (LoS) hesapları binaları ve orman örtüsünü tam modellemez.
+4. **Telsiz, Meshtastic, Reticulum, SDR ve Telekomünikasyon Mevzuatı:**
+   Türkiye'de **BTK** ve **KEGM** mevzuatına göre amatör bantlarda lisanssız yayın yapmak, yasal güç/ERP/görev çevrimi sınırlarını aşmak veya **amatör telsiz bantlarında şifreli haberleşme yapmak yasaktır**. Reticulum/Meshtastic şifreli kanallarını yalnızca ülkenizin izin verdiği lisanssız ISM bantlarında (`EU_868` vb.) yasal sınırlar içinde kullanın. Kullanıcı, bulunduğu ülkenin yasalarına uymakla yükümlüdür.
+5. **Yerel / Sansürsüz Yapay Zeka (LLM) ve OCR Halüsinasyon Uyarısı:**
+   Yerel GGUF dil modelleri, sesli dikte (Whisper) ve PDF OCR çıktıları tıbbi, kimyasal, botanik veya teknik konularda **halüsinasyon / okuma hatası** üretebilir. Çıktıları asla doğrulamadan uygulamayın; daima resmi basılı kılavuzlarla teyit edin.
+6. **Disk Biçimlendirme (Ventoy), Klonlama, Şifreli Kasa (`.sgvault`) & Yerel Ağ (LAN):**
+   - Ventoy/disk yazdırma veya klonlama sırasında yanlış sürücü seçilmesi **kalıcı ve geri döndürülemez veri kaybına** yol açabilir.
+   - `.sgvault` AES-256-GCM kasalarında sunucu veya şifre kurtarma mekanizması **yoktur**; parolanızı unutursanız verilerinize erişilemez.
+   - Yerel Wi-Fi / Hotspot Topluluk Panosu üzerinden paylaşılan mesaj, fotoğraf ve konumlardan yayınlayan kullanıcı sorumludur; hassas/gizli sağlık verilerini genel panoda paylaşmayın.
+7. **Resmi Kurum Bağlantısızlığı (Non-Affiliation) ve Üçüncü Taraf Link Politikası:**
+   Bu proje **AFAD, Türk Kızılay, Sağlık Bakanlığı, FEMA, DSÖ (WHO)** veya listedeki hiçbir kurum/kuruluşun resmi ürünü veya ortağı değildir. Depoda üçüncü taraf telifli/ticari kitap veya harita dosyası barındırılmaz; harici bağlantılar yalnızca kamuya açık resmi/açık lisanslı arşivlere referans verir. Hak ihlali veya hata bildirimi için **GitHub Issue** veya **[SECURITY.md](SECURITY.md)** üzerinden başvurulması halinde ilgili bağlantı/referans derhal incelenip kaldırılır.
+8. **"OLDUĞU GİBİ" (AS-IS) ve Sorumluluk Sınırı:**
+   Yazılım ve belgeler hiçbir açık veya zımni garanti olmaksızın **"OLDUĞU GİBİ"** sunulmaktadır (`LICENSE`: GNU GPL-3.0 / `LICENSE-DOCS.md`: CC BY-SA 4.0). Geliştiriciler ve katkıcılar kullanım, yanlış kullanım, tıbbi sonuçlar, hukuki yaptırımlar veya veri/donanım kayıplarından hiçbir koşulda sorumlu tutulamaz.
 
 ---
 
@@ -26,51 +33,45 @@
 ## 🇬🇧 English — Legal Disclaimer, Medical Notice & Copyright Safe Harbor
 
 1. **Educational & Informational Purposes Only (No Professional Advice):**
-   All content, checklists, commands, medical notes, plant/wildlife descriptions, and emergency procedures in this repository are provided strictly for **educational and disaster-preparedness reference**. Nothing here constitutes licensed medical, legal, engineering, or emergency-response advice. In any real emergency, immediately contact local emergency services (`911`, `999`, `112`, `000`).
-2. **Medical, Chemical, Foraging & Field Safety Risks:**
-   Administering medications, mixing homemade Oral Rehydration Solution (ORS), chemically disinfecting water, treating trauma, or foraging wild plants carries severe inherent risks including poisoning, infection, injury, or death. You assume 100% of all risks from applying any information herein.
-3. **Radio Frequency & Telecommunications Compliance:**
-   Operating radio transmitters is strictly regulated by national authorities (e.g., FCC, Ofcom, ISED, ACMA). Transmitting without required amateur/GMRS licensing, exceeding legal power or duty-cycle limits, or transmitting encrypted traffic on amateur radio bands is illegal in most jurisdictions. Verify and obey your local laws before transmitting.
-4. **Offline / Uncensored AI Warning:**
-   Local and uncensored/abliterated Large Language Models (LLMs) can fabricate inaccurate or dangerous instructions ("hallucinations"), particularly for medical care, chemistry, or plant identification. NEVER rely on AI outputs without cross-checking against authoritative medical or official manuals.
-5. **Third-Party Links, DMCA & Notice-and-Takedown Policy:**
-   This repository is an index of publicly available third-party URLs and open-source tools. The maintainers do **not** host, control, endorse, or warrant external websites, archives, PDF repositories, ZIM files, or model weights. Commercial copyrighted books must be purchased or legally borrowed via authorized libraries. Any copyright holder requesting removal of a specific link may open a GitHub Issue, and it will be promptly removed.
-6. **"AS-IS" Basis & Limitation of Liability:**
-   To the maximum extent permitted by applicable law, this repository is provided **"AS IS"** without warranties of any kind. In no event shall the authors or maintainers be liable for any direct, indirect, incidental, or consequential damages, injury, legal penalties, hardware failure, or data loss arising from use or misuse of this guide.
+   All documentation, desktop software, offline maps, calculators, and protocols in this repository are provided strictly for **educational and disaster-preparedness reference**. Nothing here constitutes licensed medical, pharmaceutical, legal, RF engineering, or emergency-response advice. In real emergencies, immediately contact local authorities (`911`, `999`, `112`, `000`).
+2. **Medication, Barcode, Toxicology & Field Medical Risks:**
+   - **Medication & GS1/Barcode Catalog (`pill_catalog.db`):** Offline drug lookups and barcode scans are informational only, may contain outdated labels or OCR/camera misreads, and never replace a licensed pharmacist or physician. Never take expired liquids, insulin, tetracyclines, epinephrine, or nitroglycerin.
+   - **Flora & Fungi Database (`flora_fungi.db`):** Many edible plants and mushrooms have **lethal toxic lookalikes** (*Amanita phalloides*, *Conium maculatum*, etc.). NEVER ingest wild plants or fungi based solely on an offline database, photo, or AI prediction.
+3. **Offline Maps, SRTM Terrain & Road Routing Limitations:**
+   Pre-disaster OpenStreetMap extracts and offline A\* routes do not reflect real-time collapsed bridges, flooded roads, structural hazards, or checkpoints. Always verify terrain physically; SRTM elevation models exclude buildings and tree canopies in RF Line-of-Sight calculations.
+4. **Radio Frequency, LoRa Mesh & Encryption Compliance:**
+   Operating transmitters is regulated by national agencies (FCC, Ofcom, ISED, ACMA, BTK/KEGM). Transmitting without required licenses, exceeding legal ERP/duty-cycle limits, or transmitting **encrypted payloads on amateur radio bands** is illegal in most jurisdictions. Confine encrypted Mesh/Reticulum links strictly to lawful ISM bands where permitted.
+5. **Local / Uncensored AI & OCR Accuracy Warning:**
+   Local LLMs, Whisper speech-to-text, and Tesseract/PyMuPDF OCR can misread numbers or fabricate dangerous instructions ("hallucinations"). Always cross-check critical medical, chemical, or technical outputs against official manuals.
+6. **Disk Operations (Ventoy), `.sgvault` Encryption & LAN Hotspot Risk:**
+   - Selecting the wrong block device during Ventoy setup or disk cloning will **permanently destroy existing data**.
+   - Client-side `.sgvault` (`AES-256-GCM`) vaults have **zero cloud recovery**; losing your passphrase means permanent data loss.
+   - Avoid posting sensitive personal/medical records onto shared LAN Community Boards.
+7. **Non-Affiliation & Third-Party Links / Notice-and-Takedown:**
+   This open-source project is **not affiliated with, endorsed by, or an official product of** AFAD, Turkish Red Crescent, FEMA, WHO, or any referenced agency. The maintainers do not host copyrighted commercial PDFs, proprietary satellite imagery, or external ZIM archives. Copyright holders or official agencies requesting removal of any link or reference may open a **GitHub Issue** (see **[SECURITY.md](SECURITY.md)**) for prompt removal.
+8. **"AS-IS" Basis & Limitation of Liability:**
+   Provided **"AS IS"** without warranties of any kind (Software: `GNU GPL-3.0`; Documentation: `CC BY-SA 4.0`). Contributors accept zero liability for injury, poisoning, property damage, data loss, or regulatory penalties.
 
 ---
 
 <a id="es"></a>
 ## 🇪🇸 Español — Aviso Legal, Descargo Médico y Derechos de Autor
 
-1. **Solo Fines Informativos y Educativos:**
-   Todo el contenido, guías, comandos, notas médicas y protocolos de este repositorio tiene fines exclusivamente **educativos y de preparación ante emergencias**. No sustituye la atención de médicos titulados, servicios de emergencia (`112`, `911`) ni asesoría legal o técnica profesional.
-2. **Riesgos Médicos, Químicos y de Supervivencia:**
-   La automedicación, preparación de suero oral casero, desinfección química del agua, atención de traumatismos o recolección de plantas silvestres conlleva riesgos graves. El usuario asume toda la responsabilidad por sus acciones.
-3. **Normativa de Telecomunicaciones y Radiofrecuencias:**
-   El uso de transmisores de radio está regulado por leyes nacionales (URE/Telecomunicaciones en España, IFT en México, ENACOM en Argentina, SUBTEL en Chile, etc.). Emitir sin licencia en bandas de radioaficionado, exceder los límites de potencia o usar cifrado donde esté prohibido es ilegal.
-4. **Advertencia sobre IA Local / Sin Censura:**
-   Los modelos de lenguaje locales (LLM) pueden generar información errónea o peligrosa ("alucinaciones"). Verifica siempre cualquier indicación médica, química o botánica con manuales oficiales.
-5. **Enlaces de Terceros y Propiedad Intelectual:**
-   Este repositorio no aloja archivos ni controla sitios externos, bibliotecas PDF ni modelos de IA enlazados. Los libros con derechos de autor deben adquirirse o tomarse en préstamo legalmente. Si un titular de derechos solicita retirar un enlace mediante un *Issue* en GitHub, será eliminado de inmediato.
-6. **Sin Garantías ("TAL CUAL" / AS-IS):**
-   Este material se entrega **"TAL CUAL"**, sin garantías de ningún tipo. Los autores y colaboradores no serán responsables por daños, lesiones, pérdidas o sanciones legales derivadas de su uso.
+1. **Solo Fines Informativos y Educativos:** Todo el contenido, software (`GPL-3.0`), mapas y guías (`CC BY-SA 4.0`) tienen fines exclusivamente educativos y de preparación ante emergencias. En emergencias reales llama al `112` o `911`.
+2. **Riesgos Médicos, Fármacos y Toxicología Botánica:** Las bases locales de medicamentos (`pill_catalog.db`), lectura de códigos GS1 y atlas de flora/hongos (`flora_fungi.db`) son solo referenciales; existen especies mortales idénticas a simple vista. No sustituyen nunca a médicos o farmacéuticos.
+3. **Mapas Offline y Rutas:** Los mapas pre-desastre no detectan puentes colapsados, inundaciones ni carreteras cortadas; verifica siempre el terreno real.
+4. **Radiofrecuencias y Cifrado:** Cumple la normativa nacional (URE/Telecomunicaciones, IFT, ENACOM, SUBTEL). Está prohibido cifrar en bandas de radioaficionado o superar los límites legales ISM.
+5. **IA Local, OCR, Ventoy y Cifrado `.sgvault`:** Los modelos LLM y el OCR pueden equivocarse. Verifica cualquier dato crítico. Elegir un disco equivocado en Ventoy/clonación borra todos los datos; no hay recuperación de contraseña en `.sgvault`.
+6. **Sin Afiliación Oficial y Enlaces Externos:** Este proyecto no está afiliado a organismos oficiales ni aloja libros comerciales con derechos de autor. Si un titular solicita retirar un enlace mediante *GitHub Issue*, se eliminará de inmediato. Se entrega **"TAL CUAL" (AS IS)** sin garantías.
 
 ---
 
 <a id="ru"></a>
 ## 🇷🇺 Русский — Правовая оговорка, медицинское предупреждение и авторские права
 
-1. **Только в образовательных и ознакомительных целях:**
-   Все материалы, инструкции, команды, медицинские заметки и протоколы в данном репозитории предназначены исключительно для **информационных целей и подготовки к чрезвычайным ситуациям**. Они не заменяют профессиональную медицинскую помощь, рекомендации врачей или обращение в экстренные службы (`112`, `103`, `101`, МЧС).
-2. **Медицинские, химические и природные риски:**
-   Применение лекарств, приготовление раствора ОРС, хлорирование воды, оказание первой помощи и сбор дикорастущих растений или грибов сопряжены с высоким риском для жизни и здоровья. Всю ответственность за применение информации несёт исключительно пользователь.
-3. **Законодательство о радиосвязи:**
-   Использование радиопередающих устройств регулируется национальным законодательством (в РФ — ГРЧЦ, ГКРЧ, Роскомнадзор). Выход в эфир без соответствующей категории на любительских диапазонах, превышение допустимой мощности, а также шифрование в любительских сетях преследуются по закону. Соблюдайте законы вашей страны.
-4. **Предупреждение о локальных ИИ (LLM):**
-   Локальные и «нецензурированные» (abliterated) языковые модели могут выдавать вымышленные или опасные инструкции («галлюцинации»). Никогда не применяйте советы ИИ в медицине, химии или ботанике без сверки с официальными справочниками.
-5. **Внешние ссылки и авторские права:**
-   Данный репозиторий является каталогом ссылок и не хранит внешние файлы, PDF-архивы, ZIM-базы или веса нейросетей. Коммерческие книги следует приобретать или брать легально в библиотеках. По обоснованному требованию правообладателя (через GitHub Issue) любая внешняя ссылка будет оперативно удалена.
-6. **Условие «КАК ЕСТЬ» (AS IS):**
-   Материалы предоставляются на условиях **«КАК ЕСТЬ»**, без каких-либо гарантий. Авторы и участники не несут ответственности за любой прямой или косвенный ущерб, травмы, потерю данных, поломку оборудования или юридические последствия.
-
+1. **Только в образовательных целях:** Материалы руководства (`CC BY-SA 4.0`) и ПО (`GNU GPL-3.0`) не заменяют врачей или экстренные службы (`112`, `103`, МЧС).
+2. **Медицинские и ботанические риски:** Локальные базы лекарств (`pill_catalog.db`) и грибов/растений (`flora_fungi.db`) носят исключительно справочный характер — существуют смертельно ядовитые двойники. Не применяйте препараты или дикоросы без достоверной проверки.
+3. **Офлайн-карты и маршруты:** Статичные карты не отражают разрушенные дороги, завалы и зоны затопления.
+4. **Радиосвязь и шифрование:** Соблюдайте нормы ГРЧЦ/ГКРЧ/Роскомнадзора; шифрование на любительских диапазонах и превышение мощности запрещены законом.
+5. **ИИ, OCR, Ventoy и `.sgvault`:** Локальные модели ИИ и OCR могут галлюцинировать. Форматирование неверного диска в Ventoy необратимо уничтожит данные; восстановление забытого пароля `.sgvault` невозможно.
+6. **Отсутствие аффилированности и внешние ссылки:** Проект является независимым, не связан с государственными ведомствами и не хранит коммерческие книги или проприетарные спутниковые снимки. По обоснованному запросу через *GitHub Issue* ссылки удаляются. Предоставляется **«КАК ЕСТЬ» (AS IS)** без каких-либо гарантий.

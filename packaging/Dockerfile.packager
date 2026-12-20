@@ -1,0 +1,43 @@
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    PATH=/usr/local/cargo/bin:/usr/local/bin:$PATH
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    pkg-config \
+    curl \
+    ca-certificates \
+    file \
+    clang \
+    lld \
+    llvm \
+    libwebkit2gtk-4.1-dev \
+    libgtk-3-dev \
+    libayatana-appindicator3-dev \
+    libssl-dev \
+    dpkg-dev \
+    fakeroot \
+    rpm \
+    squashfs-tools \
+    nsis \
+    zip \
+    desktop-file-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain stable \
+    && rustup target add x86_64-unknown-linux-gnu x86_64-pc-windows-msvc \
+    && chmod -R a+rX /usr/local/rustup /usr/local/cargo
+
+RUN curl -fsSL https://github.com/rust-cross/cargo-xwin/releases/download/v0.24.2/cargo-xwin-v0.24.2.x86_64-unknown-linux-musl.tar.gz \
+    | tar -xz -C /usr/local/bin \
+    && chmod +x /usr/local/bin/cargo-xwin
+
+RUN mkdir -p /opt/appimage \
+    && curl -fsSL https://github.com/AppImage/type2-runtime/releases/latest/download/runtime-x86_64 -o /opt/appimage/runtime-x86_64 \
+    && chmod +x /opt/appimage/runtime-x86_64
+
+WORKDIR /work
+

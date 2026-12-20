@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=ACIL HARITA TR
+GenericName=Çevrimdışı 81 İl Acil Durum Haritası
+Comment=207.926 POI, Vektör/Uydu PMTiles ve Engel Duyarlı Offline Yol Tarifi
+Exec=acil-harita %U
+Icon=siginak-portal
+Terminal=false
+Categories=Education;Geography;
+StartupNotify=true
+StartupWMClass=acil-harita
+Keywords=map;offline;emergency;pmtiles;turkey;poi;

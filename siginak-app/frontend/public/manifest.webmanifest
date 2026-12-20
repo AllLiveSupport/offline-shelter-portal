@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "SIĞINAK PORTAL",
+  "short_name": "Sığınak",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "description": "Çevrimdışı Hayatta Kalma, Harita, Kiwix, PDF RAG & Yerel Yapay Zeka Portalı / Offline Emergency Command Portal",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
+

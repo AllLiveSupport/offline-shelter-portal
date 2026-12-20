@@ -1,0 +1,16 @@
+[Unit]
+Description=SIGINAK PORTAL — Offline Shelter Hub (Headless Raspberry Pi / SBC)
+After=network-online.target
+
+[Service]
+Type=simple
+Environment="SIGINAK_HEADLESS=1"
+Environment="SIGINAK_PORT=8080"
+Environment="SIGINAK_HTTPS_PORT=8443"
+ExecStart=/usr/local/bin/SIGINAK_LINUX_ARM64_HEADLESS --headless
+Restart=on-failure
+RestartSec=4
+
+[Install]
+WantedBy=multi-user.target
+

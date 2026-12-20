@@ -1,14 +1,68 @@
-# 🛡️ TAM OFLİNE HAYATTA KALMA VE BİLGİ SİSTEMİ (TR — Türkiye Edisyonu)
+# 🛡️ SIĞINAK PORTAL & TAM OFLİNE HAYATTA KALMA SİSTEMİ (TR — Türkiye Edisyonu)
 
 > 🌐 **Diller / Languages:** **🇹🇷 Türkçe** · [🇬🇧🇺🇸 English](README.en.md) · [🇪🇸 Español](README.es.md) · [🇷🇺 Русский](README.ru.md)  
-> ⚖️ **Yasal Bildirim:** [DISCLAIMER.md](DISCLAIMER.md) · 📜 **Lisans:** [CC BY-SA 4.0](LICENSE)
+> ⚖️ **Yasal Bildirim:** [DISCLAIMER.md](DISCLAIMER.md) · 🔐 **Güvenlik & Uyar-Kaldır:** [SECURITY.md](SECURITY.md) · 📜 **Lisanslar:** [Kod: GNU GPL-3.0](LICENSE) · [Rehber: CC BY-SA 4.0](LICENSE-DOCS.md) · 🙏 **Kaynakça & Teşekkür:** [CREDITS.md](CREDITS.md)
 
-[![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC_BY--SA_4.0-lightgrey.svg)](https://creativecommons.org/licenses/by-sa/4.0/)
+[![Code License: GPL v3](https://img.shields.io/badge/Code%20License-GPLv3-blue.svg)](LICENSE)
+[![Docs License: CC BY-SA 4.0](https://img.shields.io/badge/Docs%20License-CC%20BY--SA%204.0-lightgrey.svg)](LICENSE-DOCS.md)
+[![Maps Data: OpenStreetMap ODbL](https://img.shields.io/badge/Map%20Data-OSM%20ODbL%20%2B%20SRTM%20PD-green.svg)](02_HARITALAR_VE_POI/Web_Harita/data/README.md)
+[![Offline First: Zero Telemetry](https://img.shields.io/badge/Telemetry-Zero%20%2F%20Air--Gap-orange.svg)](SECURITY.md)
 
 > [!CAUTION]
-> **YASAL VE TIBBİ SORUMLULUK REDDİ:** Bu rehber yalnızca eğitim ve afet hazırlığı bilgilendirmesi amaçlıdır; tıbbi tavsiye, hukuki danışmanlık veya profesyonel acil müdahale yerine geçmez. Gerçek acil durumlarda **112**'yi arayın. Telsiz yayınları Türkiye'de **BTK / KEGM** kurallarına tabidir. Dış bağlantılar üçüncü taraf arşivlerdir; tarafımızca barındırılmaz ve garanti edilmez. Yerel/sansürsüz AI modelleri halüsinasyon üretebilir; kritik bilgileri daima resmi/tıbbi kaynaklarla teyit edin. Tam metin için: **[DISCLAIMER.md](DISCLAIMER.md)**.
+> **YASAL VE TIBBİ SORUMLULUK REDDİ:** Bu yazılım ve rehber yalnızca eğitim ve afet hazırlığı bilgilendirmesi amaçlıdır; tıbbi tanı/tedavi, eczacılık, hukuki danışmanlık veya profesyonel acil müdahale yerine geçmez. Gerçek acil durumlarda **112**'yi arayın. Telsiz ve LoRa/Reticulum yayınları Türkiye'de **BTK / KEGM** kurallarına tabidir; amatör bantlarda şifreli haberleşme yasaktır. İlaç/bitki veritabanları ve yerel/sansürsüz AI modelleri halüsinasyon veya okuma hatası üretebilir; yabani bitki/mantarları asla yalnızca yazılım/AI çıktısına güvenerek tüketmeyin. Dış bağlantılar yalnızca kamuya açık/resmi kaynaklara işaret eder ve tarafımızca barındırılmaz. Tam hukuki metin: **[DISCLAIMER.md](DISCLAIMER.md)**.
 
-**Senaryo:** İnternet, GSM, fiber altyapı ve elektrik şebekesi tamamen çöktü. Elinde sadece önceden hazırladığın dijital/fiziksel arşiv, güneş/pil enerjisi ve telsiz donanımın var. Türkiye koşullarına özel bireysel ve topluluk düzeyinde hayatta kalma, iletişim, tıp, web arşivleme ve yapay zeka kılavuzu.
+**Senaryo:** İnternet, GSM, fiber altyapı ve elektrik şebekesi tamamen çöktü. Elinde sadece önceden hazırladığın taşınabilir USB/SSD arşiv, güneş/LiFePO4 enerji ve telsiz donanımın var. Türkiye koşullarına özel bireysel ve topluluk düzeyinde hayatta kalma kılavuzu + sıfır bağımlılıklı masaüstü komuta portalı.
+
+---
+
+## 💻 SIĞINAK PORTAL (`siginak-app`) & Bağımsız Acil Harita (`acil-harita-app`)
+
+Bu depo yalnızca 10 katmanlı bir hayatta kalma rehberi değil; **Linux (`x86_64` / `ARM64` SBC Headless)**, **Windows (`x86_64`)** ve **yerel Wi-Fi üzerinden mobil tarayıcılarda** sıfır dış sunucuyla çalışan eksiksiz bir **çevrimdışı USB komuta portalı** içerir:
+
+### Öne Çıkan Modüller
+- **Akıllı İlk Kurulum & USB Kit Sihirbazı (`16 GB – 1 TB / MAX`):** Hedef sürücü kapasitesine ve amaca (`Afet`, `Tıp`, `Eğitim`, `Kiosk`, `Tam Set`) göre paketleri hesaplar; diskin %10'unu güvenlik payı olarak korur. Çoklu ayna HTTP + yerleşik **BitTorrent P2P** motoru, "Sığan Önceliği" planlayıcı, başka bilgisayarda indirmek için `.torrent` dışa aktarma, otomatik yeni USB algılama ve eksik motor tamamlama içerir.
+- **Bilgi, OCR, Nöral Çeviri & Eller Serbest Sesli Yapay Zeka:**
+  - **Kiwix + Evrensel Arama + LAN OPDS:** Wikipedia, Wikimed, iFixit, PhET, Gutenberg ve TED `.zim` arşivlerini tek arayüzde indeksler.
+  - **PDF Okuyucu & Otomatik Çok Çekirdekli OCR:** `PDF.js` okuyucu, `PyMuPDF + Tesseract + OCRmyPDF` ile taranmış PDF'leri aranabilir hale getirir (`_OTOMATIK_OCR`).
+  - **9 Dilde Çift Yönlü Çeviri (`Argos Translate` / `CTranslate2`):** PDF'ten metin seçildiğinde anında çeviri köprüsü.
+  - **Hibrit PDF RAG (`FTS5` + `BGE-M3`) & Yerel LLM / Vision (`KoboldCpp`):** `Qwen3 / Qwen3.5`, `MedGemma 2`, `Phi-4-mini`, `Dolphin` modelleri + **`whisper.cpp` (STT) & `Piper` (TR/EN TTS) ile Eller Serbest Sesli Sohbet**.
+- **Türkiye Acil Haritası (`81 İl / 207.926 POI`) & Dünya Atlası:**
+  - Depo içinde **doğrudan gömülü** açık lisanslı Türkiye harita çekirdeği (`web_harita_core.tar.gz` + `02_HARITALAR_VE_POI/Web_Harita/`) kutudan çıktığı gibi internetsiz çalışır (`© OpenStreetMap contributors ODbL` + `NASA/USGS SRTM Public Domain`).
+  - `MGRS / UTM / Ondalık` koordinat, GPX / KMZ / **ATAK `.cot`** dışa aktarma, enkaz/engel bilincine sahip **A\* sokak rotalama**, **SRTM DEM kabartma & RF Görüş Hattı (LoS)**, Harita Üzerinde Saha Günlüğü ve Güneş Pusulası.
+- **Biyomedikal, Sağlık Kasası & Afet Belgeleri:**
+  - **İlaç & İTS Karekod Tarayıcı (`pill_catalog.db` + `ZXing WASM`):** TİTCK İTS, OpenFDA NDC ve NIH Pillbox kataloğuyla çevrimdışı arama *(yalnızca referans amaçlıdır)*.
+  - **Bitki/Mantar Toksikolojisi (`flora_fungi.db`):** DanishFungi + Türkiye zehirli tür ve "Ölümcül İkizler" karşılaştırma tablosu.
+  - **WebCrypto AES-256-GCM Aile Sağlık Kasası (`.sgvault`) + FHIR + Yazdırılabilir QR Afet Kartı**, START Triyaj, WHO ORS ve KBRN hesaplayıcılar, Belge & Tutanak Stüdyosu.
+- **Telsiz, SDR, Mesh & Sistem Araçları:**
+  - **Meshtastic (`TAKPacket` CASEVAC) + Reticulum (`RNS/LXMF`) + SatDump (`Meteor-M2` LRPT) + Mors / RF Elektronik Laboratuvarı**.
+  - Yerleşik **`IT-Tools`** (`/it-tools/`) ve **`CyberChef`** (`/cyberchef/`), şifreli LAN **Wi-Fi Hotspot & QR Topluluk Panosu**, öğretmen/sorumlu PIN'li **Sığınak/Okul Kiosk Modu**, **Disk Klonlama**, **Ed25519 + SHA-256 imzalı `.siginak-update`** çevrimdışı paketleme, yazdırılabilir **PDF Teşhis Raporu** ve **Ventoy Çift Bölümlü Kurtarma USB** rehberi.
+
+### Türkiye Haritası & Depodaki Dosya Düzeni
+- **Depoda Hazır Bulunanlar:** [`siginak-app/`](siginak-app/), [`acil-harita-app/`](acil-harita-app/), [`packaging/`](packaging/), [`tests/`](tests/), [`02_HARITALAR_VE_POI/Web_Harita/`](02_HARITALAR_VE_POI/Web_Harita/) *(81 İl `poi_data/`, OSM `map_data/`, `relief_tiles/`, Leaflet, MapLibre & `ACIL_HARITA_TR.html` — toplam ~53 MiB, tüm dosyalar `< 9 MiB`)*.
+- **Git'ten Hariç Tutulan Büyük Veri Dosyaları ([`.gitignore`](.gitignore)):** `.zim`, `.gguf`, `.onnx`, `.apk`, `.pdf` indirmeleri, yerel durum (`SIGINAK_DURUM/`), `turkey_vector.pmtiles` (~1.2 GB — ODbL), `turkey_routes.bin` (~183 MB — OSM) ve `emea_street_z0_z14.pmtiles` (~28 GB — Protomaps) GitHub 100 MB sınırı nedeniyle git içinde tutulmaz; Portal içi indirici veya [Web_Harita/data/README.md](02_HARITALAR_VE_POI/Web_Harita/data/README.md) üzerinden eklenir. *Ticari kaynaklı `turkey_satellite.pmtiles` (~3.7 GB) telif hakları ve 2 GB Release sınırı nedeniyle GitHub'a yüklenmez.*
+
+### Kaynak Koddan Derleme & Çalıştırma
+```bash
+# 1) Ön yüz (Zero-CDN Vite SPA) derleme
+cd siginak-app/frontend
+npm ci && npx tsc --noEmit && npm run build
+cd ../..
+
+# 2) Birim testleri (offline)
+cargo test --manifest-path siginak-app/Cargo.toml
+cargo test --manifest-path acil-harita-app/Cargo.toml
+
+# 3) Masaüstü Release ikilileri (Linux için: libwebkit2gtk-4.1-dev libgtk-3-dev)
+cargo build --release --manifest-path siginak-app/Cargo.toml
+cargo build --release --manifest-path acil-harita-app/Cargo.toml
+
+# 4) Raspberry Pi / ARM64 Sunucu (GUI olmadan Headless mod)
+cargo build --release --no-default-features --manifest-path siginak-app/Cargo.toml
+
+# 5) Tüm paketler (.deb, .rpm, .AppImage, .tar.gz, Windows .exe + NSIS installer)
+# Bkz: packaging/package_in_container.sh & .github/workflows/build.yml
+```
+> USB veya yerel diske `SIGINAK_LINUX_PORTABLE` / `SIGINAK_WINDOWS.exe` koyduğunuzda uygulama kök dizindeki arşivi otomatik algılar; ilk kez sıfırdan başlıyorsanız **Kurulum Sihirbazı** tüm çalıştırıcı motorları ve veri paketlerini seçtiğiniz diske indirir.
 
 ---
 
@@ -362,33 +416,30 @@ docker run -d --name open-webui -p 3000:8080 --add-host=host.docker.internal:hos
 ---
 
 <a id="katman-5"></a>
-## 📖 KATMAN 5 — Hayatta Kalma Kitaplığı ve Doğrudan PDF Kaynakları
+## 📖 KATMAN 5 — Resmi Afet Yayınları & Açık Lisanslı PDF Kaynakları
 
-### 5.1 Dev Offline PDF Kütüphaneleri
-| Arşiv / Repo | İçerik | Doğrudan Link |
-|--------------|--------|---------------|
-| **Survivor Library** | 13.000+ kamu malı PDF: tarım, demircilik, kimya, marangozluk, tıp, makine | https://www.survivorlibrary.com/library-download.html |
-| **The Swiss Bay Survival** | Bushcraft, acil hazırlık ve öz-yeterlilik PDF arşivi | https://theswissbay.ch/pdf/Books/Survival/ |
-| **True Prepper Library** | Askeri kılavuzlar, ilk yardım ve nükleer hazırlık PDF'leri | https://www.trueprepper.com/library/ |
-| **PS-Survival** | Binlerce teknik, tarım, tıp ve yapı dokümanı | https://ps-survival.com |
-| **Seasoned Citizen Prepper** | Kategorize edilmiş PDF indirme dizini | https://seasonedcitizenprepper.com |
-| **CD3WD (Appropedia)** | Kırsal kalkınma, su mühendisliği ve düşük teknoloji kitaplığı | https://www.appropedia.org/CD3WD |
-| **GitHub Awesome Survival** | Dev "The Ark" torrent ve arşiv indeksleri | https://github.com/alx-xlx/a-list-awesome-survival-survivors-books-guides |
+> [!NOTE]
+> **Telif ve Bağlantı İlkesi:** Bu depoda üçüncü taraf PDF dosyaları barındırılmaz; yalnızca resmi kurumların ücretsiz halk eğitim yayınları, Creative Commons / açık eğitim kaynakları ve kamu malı (Public Domain) kütüphanelerin doğrudan URL'leri listelenir.
 
-### 5.2 Tıp, Psikoloji, Afet, KBRN & Telsiz PDF'leri
-- **Hesperian Sağlık Rehberleri (*Where There Is No Doctor / Köylülere Doktor Olmadığı Zaman*, *Where There Is No Dentist*, *Midwives*):** https://hesperian.org/books-and-resources/ · Arşiv: https://archive.org/details/wherethereisnodo0000wern
-- **AFAD Temel Eğitim Kitapları (Türkçe PDF):** https://www.afad.gov.tr/temel-egitim-kitaplari
-- **Türk Kızılay Akademi (İlk Yardım & Psikolojik İlk Yardım El Kitapları Türkçe PDF):** https://kizilayakademi.org.tr
-- **IASC / WHO Acil Durumlarda Ruh Sağlığı (Türkçe PDF):** https://interagencystandingcommittee.org
+### 5.1 Açık Lisanslı & Kamu Malı Kütüphaneler
+| Arşiv / Repo | İçerik & Lisans | Doğrudan Link |
+|--------------|-----------------|---------------|
+| **Survivor Library** | 13.000+ kamu malı (1923 öncesi & devlet yayını) PDF: tarım, demircilik, kimya, marangozluk, tıp | https://www.survivorlibrary.com/library-download.html |
+| **CD3WD (Appropedia)** | Kırsal kalkınma, su mühendisliği ve düşük teknoloji açık kütüphanesi | https://www.appropedia.org/CD3WD |
+| **Lessons In Electric Circuits** | Tony Kuphaldt 6 ciltlik açık kaynak elektronik/elektrik ders arşivi *(Design Science License)* | https://www.ibiblio.org/kuphaldt/electricCircuits/ |
+| **Project Gutenberg & FAO** | Kamu malı teknik/klasik kitaplar & BM FAO tarım/sulama yayınları | https://www.gutenberg.org · https://www.fao.org/publications |
+
+### 5.2 Resmi Kurum, Tıp, Afet, KBRN & Telsiz PDF'leri
+- **AFAD Temel Eğitim Kitapları (Resmi Türkiye PDF):** https://www.afad.gov.tr/temel-egitim-kitaplari *(Kişisel yedekleme ve eğitim için resmi siteden indiriniz)*
+- **Türk Kızılay Akademi (İlk Yardım & Psikolojik İlk Yardım Türkçe PDF):** https://kizilayakademi.org.tr
+- **Hesperian Sağlık Rehberleri (*Where There Is No Doctor / Köylülere Doktor Olmadığı Zaman*, *Su & Sanitasyon TR*):** https://hesperian.org/books-and-resources/ · Türkçe Su Rehberi PDF: https://hesperian.org/wp-content/uploads/pdf/tr_cgeh_2011/tr_cgeh_2011_06.pdf
+- **IASC / WHO Acil Durumlarda Ruh Sağlığı:** https://interagencystandingcommittee.org
 - **TTB & TATD Acil Rehberleri:** https://www.ttb.org.tr · https://tatd.org.tr
-- **US Army First Aid (FM 4-25.11):** https://archive.org/details/UsArmyFirstAidManualFm4-25.11
-- **US Army Survival (FM 3-05.70 / FM 21-76) & TC 4-02.3 Field Hygiene:** https://archive.org (`"FM 3-05.70"`) · https://armypubs.army.mil/
+- **ABD Kamu Malı Askeri & İlk Yardım Kılavuzları (`FM 3-05.70`, `FM 4-25.11`, `NEETS`):** https://armypubs.army.mil/ · https://archive.org/details/UsArmyFirstAidManualFm4-25.11 · https://archive.org/details/NEETSModule01
 - **JTS TCCC (Taktik Travma / MARCH PAWS):** https://jts.health.mil/index.cfm/PI_CPGs/cpgs
-- **Wilderness Medicine (Ücretsiz Ders Kitapları):** https://www.aeriemedicine.com/textbook · https://awls.online · https://www.worldextrememedicine.com/education/free-resources · https://wms.org/wem/guidelines
-- **Nuclear War Survival Skills (Cresson Kearny — Kamu Malı PDF):** https://archive.org/details/NuclearWarSurvivalSkillsCressonKearny1987 · http://www.oism.org/nwss/ · https://www.survivorlibrary.com/library/nuclear-war-survival-skills.pdf
-- **FEMA Are You Ready? PDF:** https://www.ready.gov/sites/default/files/2021-11/are-you-ready-guide.pdf
-- **LDS Preparedness Manual:** https://archive.org/details/lds-preparedness-manual
-- **Project Gutenberg & FAO Tarım Yayınları:** https://www.gutenberg.org · https://www.fao.org/publications
+- **Wilderness Medicine (Açık Erişim Ders Kitapları):** https://www.aeriemedicine.com/textbook · https://awls.online · https://www.worldextrememedicine.com/education/free-resources · https://wms.org/wem/guidelines
+- **Nuclear War Survival Skills (Cresson Kearny — ORNL Kamu Malı PDF):** https://archive.org/details/NuclearWarSurvivalSkillsCressonKearny1987 · http://www.oism.org/nwss/ · https://www.survivorlibrary.com/library/nuclear-war-survival-skills.pdf
+- **FEMA Are You Ready? (Kamu Malı PDF):** https://www.ready.gov/sites/default/files/2021-11/are-you-ready-guide.pdf
 - **ARRL & TRAC Telsiz Kaynakları:** https://www.arrl.org/shop/books · https://www.trac.org.tr/egitim
 
 ---
@@ -463,5 +514,5 @@ docker run -d --name open-webui -p 3000:8080 --add-host=host.docker.internal:hos
 3. **Hafta 3 (USB AI + RAG):** USB SSD'ye Portable Ollama + `qwen3:8b-instruct-abliterated` + `mxbai-embed-large` + Open WebUI kur; PDF'leri Knowledge Base'e bağla.
 4. **Hafta 4 (İletişim, Tıp & Enerji):** PMR446 + 2x Meshtastic `EU_868` kur → PACE + Dead Drop + check-in saatini ailece belirle → KEGM/TRAC sınavına hazırlan → Sawyer filtre, ORS malzemesi, 3–6 aylık ilaç, atalık tohum ve LiFePO4/güneş panelini tamamla.
 
-> **Katkı & Düzeltme:** Yeni açık kaynak araç, resmi PDF veya kırık bağlantı bildirimi için Pull Request veya Issue açabilirsiniz. Kullanmadan önce lütfen [DISCLAIMER.md](DISCLAIMER.md) dosyasını okuyun.
+> **Katkı, Güvenlik & Düzeltme:** Açık kaynak yazılım katkıları için [CONTRIBUTING.md](CONTRIBUTING.md), güvenlik ve uyar-kaldır bildirimleri için [SECURITY.md](SECURITY.md), kullanmadan önce ise **[DISCLAIMER.md](DISCLAIMER.md)** dosyasını inceleyin.
 

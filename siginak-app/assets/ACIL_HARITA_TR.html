@@ -1,0 +1,2669 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Türkiye Çevrimdışı Google-Kalite Harita, Uydu &amp; 207.926 Acil POI</title>
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<link rel="stylesheet" href="maplibre/maplibre-gl.css">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #080d1a;
+    --panel: #0f1628;
+    --panel-2: #161f36;
+    --border: #26324d;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #f59e0b;
+    --cyan: #38bdf8;
+    --green: #10b981;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text); overflow: hidden;
+  }
+  #app { display: grid; grid-template-columns: 360px 1fr; height: 100vh; width: 100vw; }
+  #app.collapsed { grid-template-columns: 0px 1fr; }
+  #sidebar {
+    background: var(--panel); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden; min-width: 0;
+  }
+  .head {
+    padding: 11px 13px;
+    background: linear-gradient(180deg, #172038 0%, var(--panel) 100%);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .head h1 { margin: 0 0 2px; font-size: 14.5px; color: var(--accent); }
+  .head small { color: var(--muted); font-size: 11px; display: block; }
+  .status-pill {
+    font-size: 10px; font-weight: 700; padding: 4px 8px; border-radius: 999px;
+    white-space: nowrap; border: 1px solid var(--border); background: var(--panel-2); color: var(--cyan);
+  }
+  .status-pill.ok { color: #34d399; border-color: rgba(16,185,129,0.5); background: rgba(16,185,129,0.14); }
+  .status-pill.atlas { color: #fbbf24; border-color: rgba(245,158,11,0.5); background: rgba(245,158,11,0.14); }
+  .ctrl { padding: 9px 12px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 7px; }
+  .row { display: flex; gap: 6px; align-items: center; }
+  select, input[type=text] {
+    width: 100%; padding: 7px 9px; border-radius: 7px; border: 1px solid var(--border);
+    background-color: #0b1120 !important; color: #f8fafc !important; font-size: 12.5px; outline: none;
+  }
+  select {
+    -webkit-appearance: none; appearance: none; padding-right: 26px; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 8px center;
+  }
+  select option { background-color: #0f172a; color: #f8fafc; }
+  select:focus, input[type=text]:focus { border-color: var(--accent); }
+  button.btn {
+    cursor: pointer; border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    padding: 6px 10px; border-radius: 7px; font-size: 11.5px; font-weight: 600;
+    transition: border-color 0.12s, background 0.12s; white-space: nowrap;
+  }
+  button.btn:hover { border-color: var(--accent); color: #fff; }
+  button.btn.primary { background: var(--accent); color: #090d16; border-color: var(--accent); }
+  button.btn.active { background: rgba(56,189,248,0.24); border-color: var(--cyan); color: #e0f2fe; }
+  button.btn.green { background: rgba(16,185,129,0.18); border-color: rgba(16,185,129,0.55); color: #6ee7b7; }
+  button.btn.warn-pulse { background: rgba(245,158,11,0.2); border-color: rgba(245,158,11,0.75); color: #fde68a; }
+  .presets { display: flex; flex-wrap: wrap; gap: 5px; }
+  .presets button { font-size: 11px; padding: 4px 8px; }
+  .cats { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; font-size: 11.5px; }
+  .cats label { display: flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .actions-bar {
+    padding: 7px 12px; display: flex; flex-wrap: wrap; gap: 5px;
+    background: #0b1222; border-bottom: 1px solid var(--border);
+  }
+  #stats {
+    padding: 6px 12px; font-size: 11.5px; color: #cbd5e1;
+    background: var(--bg); border-bottom: 1px solid var(--border); line-height: 1.35;
+  }
+  #list { flex: 1; overflow-y: auto; padding: 6px 8px; }
+  .item { padding: 7px 9px; border-bottom: 1px solid #1a243b; cursor: pointer; border-radius: 6px; margin-bottom: 2px; }
+  .item:hover { background: var(--panel-2); }
+  .item .t { font-size: 12.5px; font-weight: 600; color: #f1f5f9; display: flex; align-items: center; }
+  .item .s { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .route-box {
+    margin: 6px 12px; padding: 8px 10px; border-radius: 8px;
+    background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.4);
+    font-size: 11.5px; color: #fde68a; display: none;
+  }
+  #mapWrap { position: relative; width: 100%; height: 100%; background: #061529; overflow: hidden; }
+  #lfMap, #mlMap { position: absolute; inset: 0; width: 100%; height: 100%; background: #061529 !important; }
+  #mlMap { display: none; }
+  #topbar {
+    position: absolute; top: 10px; left: 10px; right: 10px; z-index: 1200;
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between;
+    pointer-events: none;
+  }
+  .tb-group {
+    display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
+    background: rgba(15, 22, 40, 0.92); border: 1px solid var(--border);
+    padding: 5px 8px; border-radius: 10px; pointer-events: auto;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  }
+  #coordsHUD {
+    position: absolute; bottom: 12px; left: 12px; z-index: 1200;
+    background: rgba(8, 13, 26, 0.88); border: 1px solid var(--border); color: #cbd5e1;
+    padding: 5px 10px; border-radius: 8px; font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none;
+  }
+  #pmPickerModal {
+    display: none; position: absolute; top: 58px; right: 12px; width: 410px; max-width: calc(100vw - 24px);
+    z-index: 1300; background: #0f172a; border: 1px solid #f59e0b; border-radius: 12px;
+    padding: 14px 16px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7); font-size: 12.5px; line-height: 1.45;
+  }
+  #pmPickerModal h3 { margin: 0 0 6px; color: #fbbf24; font-size: 14px; }
+  #pmPickerModal code { background: #1e293b; color: #38bdf8; padding: 2px 5px; border-radius: 4px; font-size: 11px; }
+  /* Light Theme Overrides */
+  html[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f1f5f9;
+    --panel: #ffffff;
+    --panel-2: #f8fafc;
+    --border: #cbd5e1;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #d97706;
+    --cyan: #0369a1;
+    --green: #047857;
+  }
+  html[data-theme="light"] .head {
+    background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+  }
+  html[data-theme="light"] .head h1 { color: #b45309; }
+  html[data-theme="light"] .status-pill.ok {
+    color: #047857; border-color: rgba(5,150,105,0.45); background: rgba(16,185,129,0.12);
+  }
+  html[data-theme="light"] .status-pill.atlas {
+    color: #b45309; border-color: rgba(217,119,6,0.45); background: rgba(245,158,11,0.12);
+  }
+  html[data-theme="light"] select,
+  html[data-theme="light"] input[type=text] {
+    background-color: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1;
+  }
+  html[data-theme="light"] select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  }
+  html[data-theme="light"] select option { background-color: #ffffff; color: #0f172a; }
+  html[data-theme="light"] button.btn:hover { border-color: #d97706; color: #0f172a; background: #f1f5f9; }
+  html[data-theme="light"] button.btn.primary { background: #f59e0b; color: #0f172a; border-color: #d97706; }
+  html[data-theme="light"] button.btn.active { background: rgba(2,132,199,0.15); border-color: #0284c7; color: #0369a1; }
+  html[data-theme="light"] button.btn.green { background: rgba(16,185,129,0.14); border-color: rgba(5,150,105,0.45); color: #047857; }
+  html[data-theme="light"] button.btn.warn-pulse { background: rgba(245,158,11,0.14); border-color: rgba(217,119,6,0.55); color: #b45309; }
+  html[data-theme="light"] .actions-bar { background: #f8fafc; }
+  html[data-theme="light"] #stats { color: #334155; }
+  html[data-theme="light"] .item { border-bottom-color: #e2e8f0; }
+  html[data-theme="light"] .item:hover { background: #f1f5f9; }
+  html[data-theme="light"] .item .t { color: #0f172a; }
+  html[data-theme="light"] .route-box {
+    background: rgba(254, 243, 199, 0.85); border-color: rgba(217, 119, 6, 0.45); color: #92400e;
+  }
+  html[data-theme="light"] #mapWrap,
+  html[data-theme="light"] #lfMap,
+  html[data-theme="light"] #mlMap { background: #dbeafe !important; }
+  html[data-theme="light"] .tb-group {
+    background: rgba(255, 255, 255, 0.94); border-color: #cbd5e1;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+  }
+  html[data-theme="light"] #coordsHUD {
+    background: rgba(255, 255, 255, 0.94); border-color: #cbd5e1; color: #1e293b;
+  }
+  html[data-theme="light"] #pmPickerModal {
+    background: #ffffff; color: #0f172a; box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
+  }
+  html[data-theme="light"] #pmPickerModal p { color: #334155 !important; }
+  html[data-theme="light"] #pmPickerModal h3 { color: #b45309; }
+  html[data-theme="light"] #pmPickerModal code { background: #e0f2fe; color: #0369a1; }
+  html[data-theme="light"] #mapToast {
+    background: rgba(255, 255, 255, 0.96) !important; color: #0f172a !important;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18) !important;
+  }
+  html[data-theme="light"] #pinInputModal > div {
+    background: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important;
+  }
+  html[data-theme="light"] #pinNoteInput {
+    background: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important;
+  }
+  html[data-theme="light"] #pinNoteCancel {
+    background: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #334155 !important;
+  }
+  .prov-lbl {
+    background: transparent !important; border: none !important; box-shadow: none !important;
+    pointer-events: none; text-align: center; font-weight: 700; font-size: 9.5px;
+    color: rgba(241, 245, 249, 0.9); text-shadow: 0 1px 3px #000, 0 0 5px #000; white-space: nowrap;
+  }
+  .prov-lbl.light { color: #1e293b; text-shadow: 0 1px 2px #fff, 0 0 4px #fff; }
+  .sea-lbl {
+    background: transparent !important; border: none !important; pointer-events: none;
+    font-style: italic; font-weight: 600; font-size: 11px; letter-spacing: 0.16em;
+    color: rgba(125, 211, 252, 0.55); text-shadow: 0 1px 4px rgba(0,0,0,0.7); white-space: nowrap;
+  }
+  .sea-lbl.light { color: rgba(14, 116, 144, 0.75); text-shadow: 0 1px 2px rgba(255,255,255,0.8); }
+  .leaflet-control-zoom { margin-top: 56px !important; }
+  .maplibregl-popup-content {
+    background: #ffffff !important; color: #1e293b !important;
+    border: 1px solid #cbd5e1 !important; border-radius: 10px !important;
+    font-size: 12.5px !important; box-shadow: 0 10px 25px rgba(0,0,0,0.25) !important;
+  }
+  @media (max-width: 860px) {
+    #app { grid-template-columns: 1fr; grid-template-rows: 44vh 56vh; }
+    #app.collapsed { grid-template-rows: 0px 1fr; grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="head">
+      <div>
+        <h1>Türkiye Acil Durum Haritası</h1>
+        <small>Google Vektör • Uydu Hibrit • 3D • 207.926 POI</small>
+      </div>
+      <span id="engineBadge" class="status-pill atlas">Hazırlanıyor…</span>
+    </div>
+
+    <div class="ctrl">
+      <div class="row">
+        <select id="provSelect"><option value="">-- Otomatik (Yaklaşılan İl) / Tüm 81 İl --</option></select>
+      </div>
+      <div class="row">
+        <input type="text" id="searchBox" placeholder="Ara: hastane, petrol, eczane veya '37.066, 37.383'">
+        <button class="btn" id="btnGoCoord" title="Koordinat / Ara">Git</button>
+      </div>
+      <div class="presets">
+        <button class="btn active" data-preset="all">Tümü</button>
+        <button class="btn" data-preset="med">Sağlık + Eczane</button>
+        <button class="btn" data-preset="waterfood">Su &amp; Gıda</button>
+        <button class="btn" data-preset="shelterfuel">Sığınak &amp; Yakıt</button>
+        <button class="btn" id="btnCritToggle" title="Türkiye geneli 15.046 hastane &amp; havalimanı">Ulusal Hastaneler</button>
+      </div>
+      <div class="cats" id="catBoxes"></div>
+    </div>
+
+    <div class="actions-bar">
+      <button class="btn green" id="btnGPS" title="Canlı konum al">Konumum</button>
+      <button class="btn" id="btnRadar" title="1 / 5 / 10 / 25 km mesafe halkaları">Radar</button>
+      <button class="btn" id="btnIsochrone" title="Gerçek yol ağına göre 15 / 30 / 60 dk erişim izokronları">İzokron</button>
+      <button class="btn" id="btnRuler" title="İki nokta arası mesafe ölç">Cetvel</button>
+      <button class="btn" id="btnAddPin" title="Özel saha pini ekle">Özel Pin</button>
+      <button class="btn" id="btnRouteMode" title="Yaya / Araç sokak rota modu">Yaya</button>
+      <button class="btn" id="btnAddAvoid" title="Haritada kapalı/enkaz bölgesi işaretle (rota dolanır)">Enkaz</button>
+      <button class="btn" id="btnDemLos" title="İki nokta arası telsiz görüş hattı (DEM Line-of-Sight + Fresnel)">Telsiz LoS</button>
+      <button class="btn active" id="btnAutoProv" title="Yakınlaşılan ilin 207K+ POI verisini otomatik yükle">Oto-İl</button>
+      <button class="btn" id="btnExportGpx" title="Özel pinleri ve rotayı .GPX dosyası olarak kaydet">GPX</button>
+      <button class="btn" id="btnExportKmz" title="Google Earth / OsmAnd uyumlu .KMZ paketi indir">KMZ</button>
+      <button class="btn" id="btnExportCot" title="ATAK Cursor-on-Target (.cot XML) dışa aktar">ATAK CoT</button>
+      <button class="btn" id="btnImportGpx" title="Kayıtlı .GPX, .KML, .KMZ, .COT veya .GeoJSON yükle">Yükle</button>
+      <button class="btn" id="btnClearPins" title="Pin, enkaz ve cetveli temizle">Temizle</button>
+      <input type="file" id="gpxFileInput" accept=".gpx,.geojson,.json,.kml,.kmz,.cot,.xml" style="display:none">
+    </div>
+
+    <div class="route-box" id="routeBox"></div>
+    <div id="stats">Haritada yakınlaştığınız ilin verileri otomatik yüklenir.</div>
+    <div id="list"></div>
+  </aside>
+
+  <main id="mapWrap">
+    <div id="topbar">
+      <div class="tb-group">
+        <button class="btn" id="btnToggleSide">☰ Panel</button>
+        <button class="btn" id="btnResetView">Türkiye</button>
+        <button class="btn" id="btnResetWorld">Dünya</button>
+        <span style="width:1px;height:18px;background:var(--border)"></span>
+        <button class="btn active" id="btnModeGoogle" data-style="google" title="Google Haritalar Vektör Sokak + İkon Görünümü">Google Harita</button>
+        <button class="btn" id="btnModeHybrid" data-style="hybrid" title="Uydu Görüntüsü + Sokak Çizgileri &amp; İsimleri">Uydu + Sokak</button>
+        <button class="btn" id="btnModeSat" data-style="satellite" title="Yalnızca Uydu Görüntüsü + POI İkonları">Saf Uydu</button>
+        <button class="btn" id="btnModeDark" data-style="dark" title="Karanlık Taktik Mod">Taktik Koyu</button>
+        <button class="btn" id="btn3D" title="3D Binalar ve Eğim">3D Bina</button>
+        <button class="btn" id="btnDemHillshade" title="SRTM DEM Yükseklik Kabartma ve İzohips Konturları">⛰ Kabartma &amp; İzohips</button>
+        <button class="btn" id="btnSdrOverlay" title="Direwolf APRS İstasyonları ve SatDump Hava Durumu Katmanı">🛰 SDR/APRS</button>
+      </div>
+      <div class="tb-group">
+        <button class="btn" id="btnEngineAtlas">Atlas</button>
+        <button class="btn warn-pulse" id="btnEngineStreet">Sokak &amp; Uydu (.pmtiles)</button>
+        <input type="file" id="pmFileInput" multiple accept=".pmtiles" style="display:none">
+      </div>
+    </div>
+
+    <div id="pmPickerModal">
+      <h3>Sunucusuz Harita &amp; Uydu Aç (.pmtiles)</h3>
+      <p style="margin:0 0 8px;">Düz tarayıcı (<code>file://</code>) açıldığında Chrome/Firefox güvenlik gereği diskteki arşivleri tek seferde seçmenizi ister:</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <button class="btn primary" id="btnPickPmtiles">📂 <code>data/</code> içinden .pmtiles Seç (Sıfır Sunucu)</button>
+      </div>
+      <p style="margin:0 0 8px;color:#cbd5e1;">Klasör: <code>02_HARITALAR_VE_POI/Web_Harita/data/</code> içindeki <b>turkey_vector.pmtiles</b> + <b>turkey_satellite.pmtiles</b> dosyalarını ikisini birden seçip (Ctrl+A) Aç'a basın — hiçbir sunucu olmadan anında açılır!</p>
+      <p style="margin:0 0 8px;color:#94a3b8;">İsterseniz USB kökündeki <b>ACIL_HARITA_LINUX</b> uygulamasını veya <code>HARITAYI_AC</code> başlatıcısını da tek tıkla kullanabilirsiniz.</p>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="btn" id="btnCloseModal">Kapat</button>
+      </div>
+    </div>
+
+    <div id="lfMap"></div>
+    <div id="mlMap"></div>
+    <div id="coordsHUD">39.0000, 35.2000 | Zoom: 6</div>
+  </main>
+</div>
+
+<script src="leaflet/leaflet.js"></script>
+<script src="maplibre/maplibre-gl.js"></script>
+<script src="maplibre/pmtiles.js"></script>
+<script src="vt_assets/inline_bundle.js"></script>
+<script src="poi_data/provinces.js"></script>
+<script src="map_data/tr_admin.js"></script>
+
+<script>
+(() => {
+  "use strict";
+
+  const MAP_LANG = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "tr";
+  const IS_EN = MAP_LANG === "en";
+  function applyHostTheme(th) {
+    const mode = th === "light" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", mode);
+  }
+  try {
+    const urlTheme = new URLSearchParams(location.search).get("theme");
+    const savedTheme = localStorage.getItem("siginak_theme");
+    applyHostTheme(urlTheme || savedTheme || "dark");
+  } catch { applyHostTheme("dark"); }
+  if (IS_EN) {
+    document.documentElement.lang = "en";
+    const setTxt = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+    const h1 = document.querySelector("#sidebar .head h1"); if (h1) h1.textContent = "Turkey Emergency Offline Map";
+    const sm = document.querySelector("#sidebar .head small"); if (sm) sm.textContent = "Google Vector • Satellite Hybrid • 3D • 207,926 POIs";
+    setTxt("engineBadge", "Loading…");
+    const sb = document.getElementById("searchBox"); if (sb) sb.placeholder = "Search: hospital, Berlin, Tokyo, '37.066, 37.383' / MGRS";
+    setTxt("btnGoCoord", "Go");
+    setTxt("btnCritToggle", "National Hospitals");
+    setTxt("btnGPS", "My Location"); setTxt("btnRadar", "Radar"); setTxt("btnIsochrone", "Isochrone"); setTxt("btnRuler", "Ruler");
+    setTxt("btnAddPin", "Add Pin"); setTxt("btnRouteMode", "Walk"); setTxt("btnAddAvoid", "Obstacle"); setTxt("btnDemLos", "Radio LoS");
+    setTxt("btnAutoProv", "Auto-Prov"); setTxt("btnExportGpx", "GPX"); setTxt("btnExportKmz", "KMZ"); setTxt("btnExportCot", "ATAK CoT"); setTxt("btnImportGpx", "Import");
+    setTxt("btnClearPins", "Clear"); setTxt("btnResetView", "Turkey"); setTxt("btnResetWorld", "World");
+    setTxt("btnModeGoogle", "Google Map"); setTxt("btnModeHybrid", "Sat + Street"); setTxt("btnModeSat", "Satellite");
+    setTxt("btnModeDark", "Tactical Dark"); setTxt("btn3D", "3D Bldg"); setTxt("btnDemHillshade", "⛰ Relief / Contours"); setTxt("btnSdrOverlay", "🛰 SDR/APRS"); setTxt("btnEngineStreet", "Street & Sat (.pmtiles)");
+    document.querySelectorAll("[data-preset]").forEach(b => {
+      const m = { all: "All", med: "Health + Pharm", waterfood: "Water & Food", shelterfuel: "Shelter & Fuel" };
+      if (m[b.dataset.preset]) b.textContent = m[b.dataset.preset];
+    });
+  }
+
+  function escHtml(s) {
+    return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  const CATS = {
+    H: { label: IS_EN ? "Hospital" : "Hastane", color: "#dc2626", textColor: "#b91c1c", prio: 1, on: true },
+    A: { label: IS_EN ? "Airport/Heli" : "Havalimanı/Heli", color: "#db2777", textColor: "#be185d", prio: 2, on: true },
+    C: { label: IS_EN ? "Clinic/Health" : "Klinik/Sağlık", color: "#ea580c", textColor: "#c2410c", prio: 3, on: true },
+    W: { label: IS_EN ? "Water/Spring" : "İçme Suyu/Çeşme", color: "#0284c7", textColor: "#0369a1", prio: 4, on: true },
+    S: { label: IS_EN ? "Shelter/Police" : "Sığınak/Okul/Polis", color: "#7c3aed", textColor: "#6d28d9", prio: 5, on: true },
+    P: { label: IS_EN ? "Pharmacy" : "Eczane", color: "#059669", textColor: "#047857", prio: 6, on: true },
+    F: { label: IS_EN ? "Fuel/Repair" : "Akaryakıt/Tamir", color: "#d93025", textColor: "#b91c1c", prio: 7, on: true },
+    M: { label: IS_EN ? "Food/Market" : "Market/Gıda", color: "#1a73e8", textColor: "#1d4ed8", prio: 8, on: true },
+    T: { label: IS_EN ? "Comms Tower" : "Haberleşme Kulesi", color: "#475569", textColor: "#334155", prio: 9, on: false },
+    V: { label: IS_EN ? "Settlement" : "Yerleşim (Köy/İlçe)", color: "#64748b", textColor: "#475569", prio: 10, on: false },
+  };
+
+  function normSlug(s) {
+    const map = { "ç":"c","ğ":"g","ı":"i","ö":"o","ş":"s","ü":"u","â":"a","î":"i","û":"u",
+                  "Ç":"C","Ğ":"G","İ":"I","Ö":"O","Ş":"S","Ü":"U","Â":"A","Î":"I","Û":"U" };
+    return (s || "").replace(/[çğıöşüâîûÇĞİÖŞÜÂÎÛ]/g, ch => map[ch] || ch).toUpperCase().trim();
+  }
+  function haversineKm(lat1, lon1, lat2, lon2) {
+    const R = 6371, r = Math.PI / 180;
+    const dLat = (lat2 - lat1) * r, dLon = (lon2 - lon1) * r;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(a));
+  }
+  function bearingDeg(lat1, lon1, lat2, lon2) {
+    const r = Math.PI / 180;
+    const y = Math.sin((lon2 - lon1) * r) * Math.cos(lat2 * r);
+    const x = Math.cos(lat1 * r) * Math.sin(lat2 * r) - Math.sin(lat1 * r) * Math.cos(lat2 * r) * Math.cos((lon2 - lon1) * r);
+    const br = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    return `${Math.round(br)}° ${["K","KD","D","GD","G","GB","B","KB"][Math.round(br/45)%8]}`;
+  }
+  function makeCirclePoly(lat, lon, km, steps = 48) {
+    const pts = [];
+    const latR = km / 111.32, lonR = km / (111.32 * Math.max(0.2, Math.cos(lat * Math.PI / 180)));
+    for (let i = 0; i <= steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      pts.push([lon + Math.cos(a) * lonR, lat + Math.sin(a) * latR]);
+    }
+    return pts;
+  }
+
+  // Ray-casting point in polygon for instant Auto-Province loading
+  function pointInRing(lat, lon, ring) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const yi = ring[i][0], xi = ring[i][1];
+      const yj = ring[j][0], xj = ring[j][1];
+      if (((yi > lat) !== (yj > lat)) && (lon < (xj - xi) * (lat - yi) / (yj - yi + 1e-12) + xi)) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  }
+
+  const scriptPromises = {};
+  function loadScript(src) {
+    if (scriptPromises[src]) return scriptPromises[src];
+    scriptPromises[src] = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = src; s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error("Script err: " + src));
+      document.body.appendChild(s);
+    });
+    return scriptPromises[src];
+  }
+
+  // ---- Register Inline Protocol for Zero-CORS Glyphs/Sprites (works even on file://!) ----
+  function b64ToBytes(b64) {
+    const bin = atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return arr;
+  }
+  const INLINE = window.__VT_INLINE__ || { styles: {}, sprites: {}, fonts: {} };
+  maplibregl.addProtocol("inline", async (params) => {
+    const u = params.url.replace("inline://", "");
+    if (u.startsWith("fonts/")) {
+      const key = decodeURIComponent(u.slice(6));
+      if (INLINE.fonts[key]) return { data: b64ToBytes(INLINE.fonts[key]) };
+      if (location.protocol === "map:") {
+        try {
+          const r = await fetch(`map://localhost/vt_assets/${u}`);
+          if (r.ok) return { data: new Uint8Array(await r.arrayBuffer()) };
+        } catch {}
+      } else if (location.protocol.startsWith("http")) {
+        try {
+          const r = await fetch(`vt_assets/${u}`);
+          if (r.ok) return { data: new Uint8Array(await r.arrayBuffer()) };
+        } catch {}
+      }
+      return { data: new Uint8Array() };
+    }
+    if (u.startsWith("sprites/")) {
+      const fn = u.slice(8);
+      if (INLINE.sprites[fn]) return { data: b64ToBytes(INLINE.sprites[fn]) };
+    }
+    return { data: new Uint8Array() };
+  });
+
+  // WebKitGTK Worker-safe custom protocol bridge for map://localhost/pm/...
+  maplibregl.addProtocol("nativevec", async (params) => {
+    const url = params.url.replace("nativevec://", "map://localhost/");
+    const r = await fetch(url);
+    if (r.status === 204 || r.status === 404) return { data: new Uint8Array() };
+    return { data: new Uint8Array(await r.arrayBuffer()) };
+  });
+  maplibregl.addProtocol("nativeimg", async (params) => {
+    const url = params.url.replace("nativeimg://", "map://localhost/");
+    const r = await fetch(url);
+    if (!r.ok) return { data: null };
+    return { data: await r.arrayBuffer() };
+  });
+
+  // Global PMTiles protocol for HTTP Range & file:// FileSource
+  const pmProto = new pmtiles.Protocol();
+  maplibregl.addProtocol("pmtiles", pmProto.tile);
+
+  // ---- Spatial Grid for Fast Fallback Atlas Mode ----
+  function makeGrid() { return new Map(); }
+  function gridAdd(grid, minLat, minLon, maxLat, maxLon, item) {
+    const r0 = Math.floor(minLat * 2), r1 = Math.floor(maxLat * 2);
+    const c0 = Math.floor(minLon * 2), c1 = Math.floor(maxLon * 2);
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        const key = (r + 180) * 1000 + (c + 360);
+        let b = grid.get(key); if (!b) { b = []; grid.set(key, b); }
+        b.push(item);
+      }
+    }
+  }
+  function gridQuery(grid, latS, lonW, latN, lonE, gen) {
+    if (!grid.size) return [];
+    const r0 = Math.floor(latS * 2), r1 = Math.floor(latN * 2);
+    const c0 = Math.floor(lonW * 2), c1 = Math.floor(lonE * 2);
+    const res = [];
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        const b = grid.get((r + 180) * 1000 + (c + 360));
+        if (!b) continue;
+        for (let i = 0; i < b.length; i++) {
+          const it = b[i];
+          if (it._g === gen) continue;
+          it._g = gen;
+          const bx = it.b;
+          if (!(bx[2] < latS || bx[0] > latN || bx[3] < lonW || bx[1] > lonE)) res.push(it);
+        }
+      }
+    }
+    return res;
+  }
+  function bboxLine(pts) {
+    let a = 90, b = -90, c = 180, d = -180;
+    for (let i = 0; i < pts.length; i++) {
+      const la = pts[i][0], lo = pts[i][1];
+      if (la < a) a = la; if (la > b) b = la;
+      if (lo < c) c = lo; if (lo > d) d = lo;
+    }
+    return [a, c, b, d];
+  }
+  function bboxRings(rings) {
+    let a = 90, b = -90, c = 180, d = -180;
+    for (const r of rings) for (let i = 0; i < r.length; i++) {
+      const la = r[i][0], lo = r[i][1];
+      if (la < a) a = la; if (la > b) b = la;
+      if (lo < c) c = lo; if (lo > d) d = lo;
+    }
+    return [a, c, b, d];
+  }
+
+  const adm = window.__TR_ADMIN__ || { provinces: [], districts: [], borders: [], national: [], peaks: [], seaLabels: [] };
+  const provPolysWithBounds = (adm.provinces || []).map(p => ({
+    name: p.n,
+    slug: normSlug(p.n),
+    c: p.c,
+    p: p.p,
+    b: bboxRings(p.p)
+  }));
+  const gIdx = {
+    national: (adm.national || []).map(r => ({ r: [r], b: bboxLine(r) })),
+    borders: (adm.borders || []).map(l => ({ l, b: bboxLine(l) })),
+    provLines: [],
+    districts: makeGrid(), urban: makeGrid(), parks: makeGrid(), lakes: makeGrid(), rivers: makeGrid(),
+    rails: makeGrid(), roadsP: makeGrid(), roadsT: makeGrid(), roadsM: makeGrid(), roadsS: makeGrid(),
+    hydroLoaded: false, roadsLoaded: false, secLoaded: false, secLoading: false
+  };
+  for (const p of adm.provinces) for (const poly of p.p) gIdx.provLines.push({ r: poly, b: bboxLine(poly) });
+  for (const d of (adm.districts || [])) { const b = bboxLine(d.r); gridAdd(gIdx.districts, b[0], b[1], b[2], b[3], { r: d.r, b }); }
+
+  let atlasFullRequested = false;
+  async function ensureAtlasDetails(needSec = false) {
+    if (!gIdx.hydroLoaded) {
+      gIdx.hydroLoaded = true;
+      await Promise.all([loadScript("map_data/tr_hydro.js"), loadScript("map_data/tr_roads_major.js")]).then(() => {
+        const hyd = window.__TR_HYDRO__ || { lakes: [], rivers: [], urban: [], parks: [] };
+        for (const r of (hyd.urban || [])) { const b = bboxRings(r); gridAdd(gIdx.urban, b[0], b[1], b[2], b[3], { r, b }); }
+        for (const r of (hyd.parks || [])) { const b = bboxLine(r); gridAdd(gIdx.parks, b[0], b[1], b[2], b[3], { r: [r], b }); }
+        for (const o of (hyd.lakes || [])) { const b = bboxRings(o.r); gridAdd(gIdx.lakes, b[0], b[1], b[2], b[3], { r: o.r, b }); }
+        for (const o of (hyd.rivers || [])) { const b = bboxLine(o.l); gridAdd(gIdx.rivers, b[0], b[1], b[2], b[3], { l: o.l, b }); }
+        const rds = window.__TR_ROADS__ || { rails: [], roads: { m: [], t: [], p: [] } };
+        for (const l of (rds.rails || [])) { const b = bboxLine(l); gridAdd(gIdx.rails, b[0], b[1], b[2], b[3], { l, b }); }
+        for (const x of (rds.roads.p || [])) { const b = bboxLine(x[0]); gridAdd(gIdx.roadsP, b[0], b[1], b[2], b[3], { l: x[0], b }); }
+        for (const x of (rds.roads.t || [])) { const b = bboxLine(x[0]); gridAdd(gIdx.roadsT, b[0], b[1], b[2], b[3], { l: x[0], b }); }
+        for (const x of (rds.roads.m || [])) { const b = bboxLine(x[0]); gridAdd(gIdx.roadsM, b[0], b[1], b[2], b[3], { l: x[0], b }); }
+        gIdx.roadsLoaded = true;
+        if (activeEngine === "leaflet") vectorLayer.redraw();
+      }).catch(() => {});
+    }
+    if (needSec && !gIdx.secLoaded && !gIdx.secLoading) {
+      gIdx.secLoading = true;
+      loadScript("map_data/tr_roads_sec.js").then(() => {
+        for (const x of (window.__TR_ROADS_SEC__ || [])) { const b = bboxLine(x[0]); gridAdd(gIdx.roadsS, b[0], b[1], b[2], b[3], { l: x[0], b }); }
+        gIdx.secLoaded = true;
+        if (activeEngine === "leaflet") vectorLayer.redraw();
+      }).catch(() => {});
+    }
+  }
+
+  // ---- Application State ----
+  let visualMode = "google"; // "google" | "hybrid" | "satellite" | "dark"
+  let is3D = false;
+  let activeEngine = "leaflet";
+  let autoProv = true;
+  let manualLockedProv = false;
+  let currentProv = "";
+  let currentData = [];
+  let loadedCache = {};
+  let loadingProvs = new Set();
+  let filteredCache = [];
+  let refPoint = null;
+  let targetPoint = null;
+  let showCritNational = false;
+  let critLoaded = false;
+  let showRadar = false;
+  let rulerMode = false;
+  let rulerPts = [];
+  let streetRouteCoords = null; // [[lon,lat], ...]
+  let streetRouteMeta = null;   // { km, walk_min, drive_min }
+  let routeMode = "walk";       // "walk" | "drive"
+  let addAvoidMode = false;
+  let avoidZones = [];          // [{ lat, lon, r }]
+  const DEM_BASE = location.protocol === "map:" ? "map://localhost/pm/dem" : "/api/dem";
+  let demAvailable = false;
+  let demTileCount = 0;
+  let demHillshadeOn = false;
+  let demLosMode = false;
+  let demLosPts = [];
+  let demLosFreqMhz = 433;
+  let lastLosData = null;
+  let lastPointTerrain = null;
+  const ISO_BASE = location.protocol === "map:" ? "map://localhost/pm/isochrone" : "/api/isochrone";
+  let showIsochrone = false;
+  let isochroneGeoJson = null;
+
+  // ---- WGS84 -> MGRS, UTM & DMS Coordinates (Radio / AFAD Tactical Format) ----
+  function toDMS(lat, lon) {
+    const fmt = (v, pos, neg) => {
+      const h = v >= 0 ? pos : neg;
+      const a = Math.abs(v);
+      const d = Math.floor(a);
+      const mFloat = (a - d) * 60;
+      const m = Math.floor(mFloat);
+      const s = ((mFloat - m) * 60).toFixed(1);
+      return `${d}°${String(m).padStart(2,"0")}'${s}"${h}`;
+    };
+    return `${fmt(lat, "N", "S")} ${fmt(lon, "E", "W")}`;
+  }
+  function toUTM(lat, lon) {
+    if (lat < -80 || lat > 84) return "POLAR";
+    const a = 6378137.0, e2 = 0.00669437999014, k0 = 0.9996, ep2 = e2 / (1 - e2);
+    const phi = lat * Math.PI / 180, lam = lon * Math.PI / 180;
+    const zone = Math.floor((lon + 180) / 6) + 1;
+    const lam0 = ((zone - 1) * 6 - 180 + 3) * Math.PI / 180;
+    const N = a / Math.sqrt(1 - e2 * Math.sin(phi) ** 2);
+    const T = Math.tan(phi) ** 2, C = ep2 * Math.cos(phi) ** 2, A = Math.cos(phi) * (lam - lam0);
+    const M = a * ((1 - e2/4 - 3*e2**2/64 - 5*e2**3/256) * phi
+      - (3*e2/8 + 3*e2**2/32 + 45*e2**3/1024) * Math.sin(2*phi)
+      + (15*e2**2/256 + 45*e2**3/1024) * Math.sin(4*phi)
+      - (35*e2**3/3072) * Math.sin(6*phi));
+    const E = Math.round(k0 * N * (A + (1 - T + C) * A**3 / 6 + (5 - 18*T + T**2 + 72*C - 58*ep2) * A**5 / 120) + 500000.0);
+    let Nth = k0 * (M + N * Math.tan(phi) * (A**2 / 2 + (5 - T + 9*C + 4*C**2) * A**4 / 24 + (61 - 58*T + T**2 + 600*C - 330*ep2) * A**6 / 720));
+    if (lat < 0) Nth += 10000000.0;
+    return `${zone}${lat >= 0 ? "N" : "S"} ${E}E ${Math.round(Nth)}N`;
+  }
+  function parseCoordInput(val) {
+    const dec = val.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (dec) {
+      const la = parseFloat(dec[1]), lo = parseFloat(dec[2]);
+      if (la >= -90 && la <= 90 && lo >= -180 && lo <= 180) return [la, lo];
+    }
+    const dms = val.match(/(\d+)\s*[°]\s*(\d+)\s*['′]\s*(\d+(?:\.\d+)?)\s*["″]?\s*([NSns])\s*[,;\s]+(\d+)\s*[°]\s*(\d+)\s*['′]\s*(\d+(?:\.\d+)?)\s*["″]?\s*([EWew])/);
+    if (dms) {
+      let la = Number(dms[1]) + Number(dms[2]) / 60 + Number(dms[3]) / 3600;
+      let lo = Number(dms[5]) + Number(dms[6]) / 60 + Number(dms[7]) / 3600;
+      if (dms[4].toUpperCase() === "S") la = -la;
+      if (dms[8].toUpperCase() === "W") lo = -lo;
+      if (la >= -90 && la <= 90 && lo >= -180 && lo <= 180) return [la, lo];
+    }
+    const mgrs = val.trim().toUpperCase().match(/^(\d{1,2})([C-X])\s*([A-Z])([A-Z])\s*(\d{2,5})\s+(\d{2,5})$/);
+    if (mgrs) {
+      const zone = parseInt(mgrs[1], 10);
+      const band = mgrs[2], cL = mgrs[3], rL = mgrs[4];
+      const scale = 10 ** (5 - mgrs[5].length);
+      const eLocal = parseInt(mgrs[5], 10) * scale;
+      const nLocal = parseInt(mgrs[6], 10) * scale;
+      const set = (zone - 1) % 6;
+      const colLetters = ["ABCDEFGH", "JKLMNPQR", "STUVWXYZ"][set % 3];
+      const rowLetters = (set % 2 === 0) ? "ABCDEFGHJKLMNPQRSTUV" : "FGHJKLMNPQRSTUVABCDE";
+      const cIdx = colLetters.indexOf(cL), rIdx = rowLetters.indexOf(rL);
+      if (cIdx >= 0 && rIdx >= 0 && zone >= 1 && zone <= 60) {
+        const E = (cIdx + 1) * 100000 + eLocal;
+        const bandLat = ("CDEFGHJKLMNPQRSTUVWXX".indexOf(band) - 10) * 8;
+        const approxN = Math.max(0, bandLat * 111000);
+        let Nth = rIdx * 100000 + nLocal;
+        while (Nth + 2000000 < approxN + 1000000) Nth += 2000000;
+        const a = 6378137.0, e2 = 0.00669437999014, k0 = 0.9996;
+        const e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
+        const mu = (Nth / k0) / (a * (1 - e2/4 - 3*e2**2/64 - 5*e2**3/256));
+        const phi1 = mu + (3*e1/2 - 27*e1**3/32)*Math.sin(2*mu) + (21*e1**2/16 - 55*e1**4/32)*Math.sin(4*mu) + (151*e1**3/96)*Math.sin(6*mu);
+        const ep2 = e2 / (1 - e2);
+        const C1 = ep2 * Math.cos(phi1)**2, T1 = Math.tan(phi1)**2;
+        const N1 = a / Math.sqrt(1 - e2 * Math.sin(phi1)**2);
+        const R1 = a * (1 - e2) / Math.pow(1 - e2 * Math.sin(phi1)**2, 1.5);
+        const D = (E - 500000) / (N1 * k0);
+        const la = (phi1 - (N1 * Math.tan(phi1) / R1) * (D**2/2 - (5 + 3*T1 + 10*C1 - 4*C1**2 - 9*ep2)*D**4/24)) * 180 / Math.PI;
+        const lam0 = (zone - 1) * 6 - 180 + 3;
+        const lo = lam0 + ((D - (1 + 2*T1 + C1)*D**3/6 + (5 - 2*C1 + 28*T1 - 3*C1**2 + 8*ep2 + 24*T1**2)*D**5/120) / Math.cos(phi1)) * 180 / Math.PI;
+        if (isFinite(la) && isFinite(lo) && la >= -90 && la <= 90) return [la, lo];
+      }
+    }
+    return null;
+  }
+  window.__sigCopyCoord = function(txt) {
+    try { navigator.clipboard.writeText(txt); showMapToast((IS_EN ? "Copied: " : "Kopyalandı: ") + txt); } catch {}
+    return false;
+  };
+  window.__sigSendPinToChat = function(la, lo, note) {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: "siginak_send_pin", lat: Number(la), lon: Number(lo), note: String(note || "Pin") }, "*");
+      showMapToast(IS_EN ? "Sent to Mesh Chat!" : "Mesh Sohbete gönderildi!");
+    }
+    return false;
+  };
+  function toMGRS(lat, lon) {
+    if (lat < -80 || lat > 84) return "POLAR";
+    const a = 6378137.0, e2 = 0.00669437999014, k0 = 0.9996;
+    const ep2 = e2 / (1 - e2);
+    const phi = lat * Math.PI / 180, lam = lon * Math.PI / 180;
+    const zone = Math.floor((lon + 180) / 6) + 1;
+    const lam0 = ((zone - 1) * 6 - 180 + 3) * Math.PI / 180;
+    const N = a / Math.sqrt(1 - e2 * Math.sin(phi) ** 2);
+    const T = Math.tan(phi) ** 2, C = ep2 * Math.cos(phi) ** 2, A = Math.cos(phi) * (lam - lam0);
+    const M = a * ((1 - e2/4 - 3*e2**2/64 - 5*e2**3/256) * phi
+      - (3*e2/8 + 3*e2**2/32 + 45*e2**3/1024) * Math.sin(2*phi)
+      + (15*e2**2/256 + 45*e2**3/1024) * Math.sin(4*phi)
+      - (35*e2**3/3072) * Math.sin(6*phi));
+    const E = k0 * N * (A + (1 - T + C) * A**3 / 6 + (5 - 18*T + T**2 + 72*C - 58*ep2) * A**5 / 120) + 500000.0;
+    let Nth = k0 * (M + N * Math.tan(phi) * (A**2 / 2 + (5 - T + 9*C + 4*C**2) * A**4 / 24 + (61 - 58*T + T**2 + 600*C - 330*ep2) * A**6 / 720));
+    if (lat < 0) Nth += 10000000.0;
+    const band = "CDEFGHJKLMNPQRSTUVWXX".charAt(Math.floor((lat + 80) / 8));
+    const set = (zone - 1) % 6;
+    const colLetters = ["ABCDEFGH", "JKLMNPQR", "STUVWXYZ"][set % 3];
+    const rowLetters = (set % 2 === 0) ? "ABCDEFGHJKLMNPQRSTUV" : "FGHJKLMNPQRSTUVABCDE";
+    const cIdx = Math.floor(E / 100000) - 1;
+    const rIdx = Math.floor(Nth / 100000) % 20;
+    const e100 = String(Math.floor(E % 100000)).padStart(5, "0").slice(0, 4);
+    const n100 = String(Math.floor(Nth % 100000)).padStart(5, "0").slice(0, 4);
+    return `${zone}${band} ${colLetters[cIdx] || "?"}${rowLetters[rIdx] || "?"} ${e100} ${n100}`;
+  }
+  window.__sigNav = function(tab, encodedQ) {
+    const q = decodeURIComponent(encodedQ || "");
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: "siginak_nav", tab, q }, "*");
+      return false;
+    }
+    const base = location.protocol.startsWith("http") ? location.origin : "";
+    const u = tab === "search_kiwix"
+      ? `${base}/kiwix/search?pattern=${encodedQ}`
+      : `${base}/?tab=rag&q=${encodedQ}`;
+    if (base) window.open(u, "_blank");
+    return false;
+  };
+  function poiDeepLinks(name, la, lo) {
+    const clean = String(name || "").trim();
+    const q = encodeURIComponent(clean);
+    const base = location.protocol.startsWith("http") ? location.origin : "";
+    const kUrl = `${base}/kiwix/search?pattern=${q}`;
+    const rUrl = `${base}/?tab=rag&q=${q}`;
+    const coordStr = (la !== undefined && lo !== undefined) ? `${Number(la).toFixed(5)}, ${Number(lo).toFixed(5)} (${toMGRS(Number(la), Number(lo))})` : "";
+    const pinBtn = (la !== undefined && lo !== undefined && window.parent !== window)
+      ? `<a href="#" onclick="return window.__sigSendPinToChat(${Number(la)},${Number(lo)},${JSON.stringify(clean).replace(/\"/g,"&quot;")})" style="background:#f59e0b;color:#0b1120;padding:4px 8px;border-radius:4px;text-decoration:none;font-size:11px;font-weight:700;cursor:pointer">${IS_EN ? "Send Pin" : "Sohbete Pin"}</a>`
+      : "";
+    const cpBtn = coordStr
+      ? `<a href="#" onclick="return window.__sigCopyCoord(${JSON.stringify(coordStr).replace(/\"/g,"&quot;")})" style="background:#334155;color:#f8fafc;padding:4px 8px;border-radius:4px;text-decoration:none;font-size:11px;font-weight:600;cursor:pointer">${IS_EN ? "Copy" : "Kopyala"}</a>`
+      : "";
+    return `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><a href="${kUrl}" onclick="return window.__sigNav('search_kiwix','${q}')" style="background:#0284c7;color:#fff;padding:4px 8px;border-radius:4px;text-decoration:none;font-size:11px;font-weight:600;cursor:pointer">${IS_EN ? "Kiwix" : "Kiwix’te Ara"}</a><a href="${rUrl}" onclick="return window.__sigNav('ai_rag','${q}')" style="background:#059669;color:#fff;padding:4px 8px;border-radius:4px;text-decoration:none;font-size:11px;font-weight:600;cursor:pointer">${IS_EN ? "Ask AI RAG" : "AI RAG’a Sor"}</a>${cpBtn}${pinBtn}</div>`;
+  }
+  async function checkDemAvailability() {
+    if (location.protocol === "file:") return;
+    try {
+      const st = await fetch(`${DEM_BASE}/status`).then(r => r.ok ? r.json() : null);
+      if (st && st.installed) {
+        demAvailable = true;
+        demTileCount = st.tile_count || 0;
+        const b = document.getElementById("btnDemHillshade");
+        if (b) {
+          b.title = `${IS_EN ? "SRTM DEM Ready" : "SRTM DEM Hazır"}: ${demTileCount} ${IS_EN ? "tiles" : "karo"} (${Number(st.total_mb || 0).toFixed(0)} MB)`;
+          b.style.borderColor = "#10b981";
+        }
+      }
+    } catch {}
+  }
+
+  async function fetchDemProfile(points) {
+    if (!points || points.length < 2) return null;
+    try {
+      if (points.length === 2) {
+        const qs = `from=${points[0][0].toFixed(6)},${points[0][1].toFixed(6)}&to=${points[1][0].toFixed(6)},${points[1][1].toFixed(6)}&samples=48`;
+        const r = await fetch(`${DEM_BASE}/profile?${qs}`);
+        return r.ok ? await r.json() : null;
+      }
+      const r = await fetch(`${DEM_BASE}/profile`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ points, samples: 48 })
+      });
+      return r.ok ? await r.json() : null;
+    } catch {}
+    return null;
+  }
+
+  async function fetchDemLos(p1, p2, freqMhz = demLosFreqMhz) {
+    try {
+      const qs = `lat1=${p1[0].toFixed(6)}&lon1=${p1[1].toFixed(6)}&h1=3&lat2=${p2[0].toFixed(6)}&lon2=${p2[1].toFixed(6)}&h2=3&freq_mhz=${freqMhz}`;
+      const r = await fetch(`${DEM_BASE}/los?${qs}`);
+      return r.ok ? await r.json() : null;
+    } catch {}
+    return null;
+  }
+
+  async function fetchDemPoint(lat, lon) {
+    try {
+      const r = await fetch(`${DEM_BASE}/point?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}`);
+      if (r.ok) {
+        const j = await r.json();
+        lastPointTerrain = j;
+        return j;
+      }
+    } catch {}
+    return null;
+  }
+
+  function formatTerrainRiskHtml(pt) {
+    if (!pt) return "";
+    const floodCol = pt.flood_risk === "high" ? "#ef4444" : (pt.flood_risk === "moderate" ? "#f59e0b" : "#34d399");
+    const slideCol = pt.landslide_risk === "high" ? "#ef4444" : (pt.landslide_risk === "moderate" ? "#f59e0b" : "#34d399");
+    const floodTxt = pt.flood_risk === "high" ? (IS_EN ? "HIGH Flood" : "YÜKSEK Taşkın") : (pt.flood_risk === "moderate" ? (IS_EN ? "Mod Flood" : "Orta Taşkın") : (IS_EN ? "Low Flood" : "Düşük Taşkın"));
+    const slideTxt = pt.landslide_risk === "high" ? (IS_EN ? "HIGH Slope" : "YÜKSEK Heyelan Eğimi") : (pt.landslide_risk === "moderate" ? (IS_EN ? "Steep Slope" : "Orta Eğim") : (IS_EN ? "Stable Slope" : "Düşük Eğim"));
+    return `<div style="margin-top:4px;font-size:10.5px;color:#cbd5e1">⛰ ${IS_EN ? "Elev" : "Rakım"}: <b>${Math.round(pt.elevation_m)} m</b> • ${IS_EN ? "Slope" : "Eğim"}: <b>${Number(pt.slope_pct || 0).toFixed(1)}%</b> • <span style="color:${floodCol}">${floodTxt}</span> • <span style="color:${slideCol}">${slideTxt}</span></div>`;
+  }
+
+  function renderProfileSvg(prof) {
+    if (!prof || !Array.isArray(prof.samples) || prof.samples.length < 2) return "";
+    const W = 290, H = 64, P = 6;
+    const minZ = prof.min_elev_m, maxZ = Math.max(prof.max_elev_m, minZ + 10);
+    const maxD = Math.max(prof.total_dist_km, 0.01);
+    const px = d => P + (d / maxD) * (W - 2 * P);
+    const py = z => (H - P) - ((z - minZ) / (maxZ - minZ)) * (H - 2 * P);
+    const pts = prof.samples.map(s => `${px(s.d).toFixed(1)},${py(s.z).toFixed(1)}`).join(" ");
+    const poly = `${px(0).toFixed(1)},${H - P} ${pts} ${px(maxD).toFixed(1)},${H - P}`;
+    const warns = [];
+    if ((prof.max_grade_pct || 0) >= 12) warns.push(`⚠ ${IS_EN ? "Max grade" : "Maks eğim"} %${Number(prof.max_grade_pct).toFixed(0)}`);
+    if ((prof.flood_low_count || 0) > 0) warns.push(`🌊 ${IS_EN ? "Low flood basin (<15m)" : "Alçak taşkın kotu (<=15m)"}`);
+    const warnHtml = warns.length ? `<div style="color:#fbbf24;font-size:10px;margin-top:2px">${warns.join(" • ")}</div>` : "";
+    return `<div style="margin-top:6px;padding-top:5px;border-top:1px solid rgba(251,191,36,0.28)"><div style="display:flex;justify-content:space-between;font-size:10.5px;color:#e2e8f0;margin-bottom:3px"><span>⛰ +${Math.round(prof.total_climb_m)}m ↑ / -${Math.round(prof.total_descent_m)}m ↓</span><span>${Math.round(minZ)}–${Math.round(maxZ)}m • %${Number(prof.max_grade_pct || 0).toFixed(0)}</span></div><svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" style="display:block;background:rgba(15,23,42,0.75);border-radius:6px"><polygon points="${poly}" fill="rgba(16,185,129,0.28)"/><polyline points="${pts}" fill="none" stroke="#34d399" stroke-width="1.8"/></svg>${warnHtml}</div>`;
+  }
+
+  function renderLosSvg(los) {
+    if (!los || !Array.isArray(los.samples) || los.samples.length < 2) return "";
+    const W = 290, H = 78, P = 6;
+    let minZ = Infinity, maxZ = -Infinity;
+    for (const s of los.samples) {
+      minZ = Math.min(minZ, s.z, s.los, s.f1);
+      maxZ = Math.max(maxZ, s.z + s.b, s.los);
+    }
+    if (maxZ - minZ < 20) maxZ = minZ + 20;
+    const maxD = Math.max(los.distance_km, 0.01);
+    const px = d => P + (d / maxD) * (W - 2 * P);
+    const py = z => (H - P) - ((z - minZ) / (maxZ - minZ)) * (H - 2 * P);
+    const tPts = los.samples.map(s => `${px(s.d).toFixed(1)},${py(s.z + s.b).toFixed(1)}`).join(" ");
+    const tPoly = `${px(0).toFixed(1)},${H - P} ${tPts} ${px(maxD).toFixed(1)},${H - P}`;
+    const fPts = los.samples.map(s => `${px(s.d).toFixed(1)},${py(s.f1).toFixed(1)}`).join(" ");
+    const lPts = `${px(0).toFixed(1)},${py(los.samples[0].los).toFixed(1)} ${px(maxD).toFixed(1)},${py(los.samples[los.samples.length - 1].los).toFixed(1)}`;
+    const okColor = los.clear ? (los.fresnel_60pct_clear ? "#34d399" : "#fbbf24") : "#f87171";
+    const statusTxt = los.clear
+      ? (los.fresnel_60pct_clear ? (IS_EN ? "CLEAR (Fresnel >=60%)" : "GÖRÜŞ AÇIK (Fresnel >=%60)") : (IS_EN ? "MARGINAL Fresnel" : "SINIRDA (Fresnel Kısmi)"))
+      : `${IS_EN ? "BLOCKED by terrain" : "ARAZİ ENGELLİ"} (${Math.round(los.max_obstruction_m)} m)`;
+    const freqs = [145, 433, 868].map(f => `<button onclick="window.__sigSetLosFreq(${f})" style="font-size:10px;padding:2px 6px;border-radius:4px;border:1px solid ${Math.round(los.freq_mhz)===f?'#38bdf8':'#334155'};background:${Math.round(los.freq_mhz)===f?'#0284c7':'#1e293b'};color:#fff;cursor:pointer">${f} MHz</button>`).join(" ");
+    return `<div><b style="color:${okColor}">📡 ${statusTxt}</b> • ${los.distance_km.toFixed(2)} km<div style="font-size:10.5px;color:#cbd5e1;margin:3px 0">${IS_EN ? "Min clearance" : "Min boşluk"}: <b>${los.min_clearance_m.toFixed(0)} m</b> • F1: <b>${Math.round(los.min_fresnel_pct)}%</b></div><svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" style="display:block;background:rgba(15,23,42,0.85);border-radius:6px"><polygon points="${tPoly}" fill="rgba(148,163,184,0.38)"/><polyline points="${tPts}" fill="none" stroke="#94a3b8" stroke-width="1.6"/><polyline points="${fPts}" fill="none" stroke="#38bdf8" stroke-width="1" stroke-dasharray="2 2"/><polyline points="${lPts}" fill="none" stroke="${okColor}" stroke-width="1.8" stroke-dasharray="4 2"/></svg><div style="display:flex;gap:5px;align-items:center;margin-top:5px"><span style="font-size:10px;color:#94a3b8">Frekans (h1/h2=3m):</span>${freqs}</div></div>`;
+  }
+
+  window.__sigSetLosFreq = async function(f) {
+    demLosFreqMhz = f;
+    if (demLosPts.length === 2) {
+      const los = await fetchDemLos(demLosPts[0], demLosPts[1], demLosFreqMhz);
+      if (los) {
+        lastLosData = los;
+        const rb = document.getElementById("routeBox"); rb.style.display = "block";
+        rb.innerHTML = renderLosSvg(los);
+        renderOverlays();
+      }
+    }
+  };
+
+  async function fetchStreetRoute(la1, lo1, la2, lo2) {
+    streetRouteCoords = null; streetRouteMeta = null;
+    const endpoint = location.protocol === "map:" ? "map://localhost/pm/route" : "/api/route";
+    const av = avoidZones.map(z => `${z.lat.toFixed(5)},${z.lon.toFixed(5)},${z.r || 150}`).join(";");
+    const qs = `from=${la1.toFixed(6)},${lo1.toFixed(6)}&to=${la2.toFixed(6)},${lo2.toFixed(6)}&mode=${routeMode}${av ? "&avoid=" + encodeURIComponent(av) : ""}`;
+    try {
+      const r = await fetch(`${endpoint}?${qs}`);
+      if (!r.ok) return null;
+      const j = await r.json();
+      if (j.coords && j.coords.length >= 2) {
+        streetRouteCoords = j.coords;
+        streetRouteMeta = j;
+        renderOverlays();
+        return j;
+      }
+    } catch {}
+    return null;
+  }
+  let addPinMode = false;
+  let customPins = [];
+  let sdrOverlayOn = false;
+  let aprsStationsGeo = null;
+  let satDumpOverlays = [];
+  try { customPins = JSON.parse(localStorage.getItem("siginak_custom_pins") || "[]"); } catch {}
+
+  let mlMap = null;
+  let mlReady = false;
+  let vecSourceCfg = null; // { tiles: [...] | url: "pmtiles://..." }
+  let satSourceCfg = null; // { tiles: [...] | url: "pmtiles://..." }
+  let worldSourceCfg = null; // Protomaps world z0-z8 PMTiles
+  let emeaSourceCfg = null;  // Protomaps EMEA z0-z14 PMTiles
+  let hasGeonames = false;
+  let worldPlacesCache = [];
+  let worldPlacesQuery = "";
+  let worldPlacesTimer = null;
+  let drawGenCounter = 1;
+
+  // ---- Google Maps Crisp Custom Canvas Badges for POIs ----
+  function drawBadgeIcon(cat, bgColor, symbolKind) {
+    const sz = 44;
+    const cv = document.createElement("canvas");
+    cv.width = sz; cv.height = sz;
+    const ctx = cv.getContext("2d");
+    const cx = sz / 2, cy = sz / 2, rad = 16;
+
+    // Soft drop shadow
+    ctx.beginPath(); ctx.arc(cx, cy + 2, rad + 1, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0,0,0,0.28)"; ctx.fill();
+
+    // Crisp white border ring
+    ctx.beginPath(); ctx.arc(cx, cy, rad + 2.2, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff"; ctx.fill();
+
+    // Category colored circle
+    ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.fillStyle = bgColor; ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+
+    if (symbolKind === "H") {
+      ctx.font = "900 18px system-ui, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("H", cx, cy + 1);
+    } else if (symbolKind === "P" || symbolKind === "C") {
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 6, cy); ctx.lineTo(cx + 6, cy);
+      ctx.moveTo(cx, cy - 6); ctx.lineTo(cx, cy + 6);
+      ctx.stroke();
+    } else if (symbolKind === "F") { // Gas pump silhouette
+      ctx.fillRect(cx - 6, cy - 6, 9, 13);
+      ctx.fillStyle = bgColor; ctx.fillRect(cx - 4, cy - 4, 5, 4);
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx + 3, cy - 2); ctx.lineTo(cx + 6, cy); ctx.lineTo(cx + 6, cy + 5); ctx.stroke();
+    } else if (symbolKind === "M") { // Shopping bag
+      ctx.fillRect(cx - 6, cy - 3, 12, 10);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(cx, cy - 4, 3.5, Math.PI, 0); ctx.stroke();
+    } else if (symbolKind === "W") { // Water drop
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 8);
+      ctx.bezierCurveTo(cx + 7, cy + 1, cx + 6, cy + 8, cx, cy + 8);
+      ctx.bezierCurveTo(cx - 6, cy + 8, cx - 7, cy + 1, cx, cy - 8);
+      ctx.fill();
+    } else if (symbolKind === "S") { // Shield
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 8); ctx.lineTo(cx + 7, cy - 5);
+      ctx.lineTo(cx + 6, cy + 2); ctx.lineTo(cx, cy + 8);
+      ctx.lineTo(cx - 6, cy + 2); ctx.lineTo(cx - 7, cy - 5);
+      ctx.closePath(); ctx.fill();
+    } else if (symbolKind === "A") { // Airplane
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 8); ctx.lineTo(cx, cy + 7);
+      ctx.moveTo(cx - 7, cy); ctx.lineTo(cx + 7, cy);
+      ctx.moveTo(cx - 3.5, cy + 5.5); ctx.lineTo(cx + 3.5, cy + 5.5);
+      ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fill();
+    }
+    return ctx.getImageData(0, 0, sz, sz);
+  }
+
+  function registerGoogleIcons(map) {
+    for (const [cat, info] of Object.entries(CATS)) {
+      const id = `cat-${cat}`;
+      if (!map.hasImage(id)) {
+        map.addImage(id, drawBadgeIcon(cat, info.color, cat), { pixelRatio: 2 });
+      }
+    }
+  }
+
+  // ---- Build Google-Maps / Hybrid / Satellite / Dark Style from OpenMapTiles ----
+  function buildMapLibreStyle(mode) {
+    const baseStyleKey = mode === "dark" ? "dark" : "light";
+    const style = JSON.parse(JSON.stringify(INLINE.styles[baseStyleKey]));
+    const planet = INLINE.styles.planet || {};
+
+    style.glyphs = "inline://fonts/{fontstack}/{range}.pbf";
+    style.sprite = "inline://sprites/ofm";
+
+    // Configure vector sources (World z0-z8 + EMEA z0-z14 + Turkey OpenMapTiles)
+    style.sources = {};
+    if (worldSourceCfg) {
+      style.sources.world_src = worldSourceCfg.url
+        ? { type: "vector", url: worldSourceCfg.url }
+        : { type: "vector", tiles: worldSourceCfg.tiles, minzoom: 0, maxzoom: 8 };
+    }
+    if (emeaSourceCfg) {
+      style.sources.emea_src = emeaSourceCfg.url
+        ? { type: "vector", url: emeaSourceCfg.url, bounds: [-26.0, 12.0, 65.0, 72.5] }
+        : { type: "vector", tiles: emeaSourceCfg.tiles, minzoom: 0, maxzoom: 14, bounds: [-26.0, 12.0, 65.0, 72.5] };
+    }
+    if (vecSourceCfg) {
+      if (vecSourceCfg.url) {
+        style.sources.openmaptiles = { type: "vector", url: vecSourceCfg.url };
+      } else {
+        style.sources.openmaptiles = {
+          type: "vector",
+          tiles: vecSourceCfg.tiles,
+          minzoom: planet.minzoom ?? 0,
+          maxzoom: planet.maxzoom ?? 14
+        };
+      }
+    }
+    // Configure satellite source
+    const hasSat = Boolean(satSourceCfg);
+    if (hasSat) {
+      if (satSourceCfg.url) {
+        style.sources.satellite = { type: "raster", url: satSourceCfg.url, tileSize: 256, bounds: [24.0, 34.5, 46.0, 43.0] };
+      } else {
+        style.sources.satellite = {
+          type: "raster",
+          tiles: satSourceCfg.tiles,
+          tileSize: 256,
+          scheme: "xyz",
+          bounds: [24.0, 34.5, 46.0, 43.0],
+          minzoom: 0,
+          maxzoom: 17
+        };
+      }
+    }
+
+    const trLabel = ["coalesce", ["get", "name:tr"], ["get", "name:latin"], ["get", "name"]];
+    const isSatMode = (mode === "hybrid" || mode === "satellite") && hasSat;
+    const isPureSat = mode === "satellite" && hasSat;
+    const isGoogle = mode === "google" || ((mode === "hybrid" || mode === "satellite") && !hasSat);
+    const hasAnyVector = Boolean(vecSourceCfg || worldSourceCfg || emeaSourceCfg);
+
+    const newLayers = [];
+    let satInserted = false;
+    const ensureSatInserted = () => {
+      if (hasSat && isSatMode && !satInserted) {
+        satInserted = true;
+        newLayers.push({
+          id: "tr-satellite-base",
+          type: "raster",
+          source: "satellite",
+          paint: { "raster-opacity": 1.0, "raster-fade-duration": 100 }
+        });
+      }
+    };
+
+    const appendProtomapsBase = (srcId, pfx, maxZ) => {
+      const dark = mode === "dark";
+      const kProp = ["coalesce", ["get", "kind"], ["get", "pmap:kind"]];
+      const lbl = ["coalesce", ["get", "name:tr"], ["get", "name:en"], ["get", "pgf:name:en"], ["get", "name"], ["get", "pgf:name"]];
+      const roadLbl = ["coalesce", ["get", "name:tr"], ["get", "name"], ["get", "pgf:name"]];
+      if (!isSatMode) {
+        newLayers.push({
+          id: `${pfx}-earth`, type: "fill", source: srcId, "source-layer": "earth", maxzoom: maxZ + 8,
+          paint: { "fill-color": dark ? "#111b2e" : "#f1f3f4" }
+        });
+        newLayers.push({
+          id: `${pfx}-landcover`, type: "fill", source: srcId, "source-layer": "landcover", maxzoom: 8,
+          paint: {
+            "fill-color": [
+              "match", kProp,
+              "forest", dark ? "#0d2b22" : "#cdebd0",
+              "grassland", dark ? "#102820" : "#dcf2de",
+              "farmland", dark ? "#142228" : "#eaeede",
+              "urban_area", dark ? "#1a253b" : "#e6e8ec",
+              dark ? "#111b2e" : "#f1f3f4"
+            ]
+          }
+        });
+        newLayers.push({
+          id: `${pfx}-landuse-area`, type: "fill", source: srcId, "source-layer": "landuse", minzoom: 6,
+          filter: ["in", kProp, ["literal", ["residential", "commercial", "industrial", "aerodrome", "hospital", "school", "university"]]],
+          paint: {
+            "fill-color": [
+              "match", kProp,
+              "hospital", dark ? "#3b1721" : "#fce8e6",
+              ["school", "university"], dark ? "#271d3a" : "#f3e8fd",
+              "aerodrome", dark ? "#1e293b" : "#e2e8f0",
+              "industrial", dark ? "#1c2230" : "#eceef2",
+              dark ? "#162033" : "#eceff1"
+            ],
+            "fill-opacity": 0.72
+          }
+        });
+        newLayers.push({
+          id: `${pfx}-landuse-park`, type: "fill", source: srcId, "source-layer": "landuse",
+          filter: ["in", kProp, ["literal", ["park", "national_park", "nature_reserve", "forest", "garden", "wood", "grass", "meadow", "recreation_ground"]]],
+          paint: { "fill-color": dark ? "#0d2b22" : "#cdebd0" }
+        });
+        newLayers.push({
+          id: `${pfx}-water`, type: "fill", source: srcId, "source-layer": "water",
+          paint: { "fill-color": dark ? "#071a33" : "#9bd1ff" }
+        });
+        newLayers.push({
+          id: `${pfx}-water-line`, type: "line", source: srcId, "source-layer": "water", minzoom: 6,
+          filter: ["in", kProp, ["literal", ["river", "canal", "stream"]]],
+          paint: { "line-color": dark ? "#0c2d52" : "#80c4ff", "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.8, 14, 3.0] }
+        });
+        newLayers.push({
+          id: `${pfx}-buildings`, type: "fill", source: srcId, "source-layer": "buildings", minzoom: 12,
+          paint: { "fill-color": dark ? "#1e293b" : "#e5e7eb", "fill-outline-color": dark ? "#334155" : "#d1d5db" }
+        });
+      }
+      if (!isPureSat) {
+        newLayers.push({
+          id: `${pfx}-ferry`, type: "line", source: srcId, "source-layer": "roads", minzoom: 7,
+          filter: ["==", kProp, "ferry"],
+          paint: { "line-color": dark ? "#38bdf8" : "#3b82f6", "line-width": 1.2, "line-dasharray": [4, 3], "line-opacity": 0.65 }
+        });
+        newLayers.push({
+          id: `${pfx}-rail`, type: "line", source: srcId, "source-layer": "roads", minzoom: 10,
+          filter: ["==", kProp, "rail"],
+          paint: { "line-color": dark ? "#475569" : "#94a3b8", "line-width": 1.0, "line-dasharray": [3, 3] }
+        });
+        newLayers.push({
+          id: `${pfx}-roads-minor`, type: "line", source: srcId, "source-layer": "roads", minzoom: 12,
+          filter: ["in", kProp, ["literal", ["minor_road", "other", "service"]]],
+          paint: { "line-color": isSatMode ? "rgba(148,163,184,0.45)" : (dark ? "#334155" : "#ffffff"), "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.7, 15, 2.2] }
+        });
+        newLayers.push({
+          id: `${pfx}-roads-medium`, type: "line", source: srcId, "source-layer": "roads", minzoom: 9,
+          filter: ["==", kProp, "medium_road"],
+          paint: { "line-color": isSatMode ? "rgba(125,211,252,0.55)" : (dark ? "#475569" : "#ffffff"), "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0.8, 15, 3.0] }
+        });
+        newLayers.push({
+          id: `${pfx}-roads-major`, type: "line", source: srcId, "source-layer": "roads", minzoom: 5,
+          filter: ["==", kProp, "major_road"],
+          paint: { "line-color": isSatMode ? "rgba(56,189,248,0.72)" : (dark ? "#64748b" : "#fde68a"), "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.7, 14, 3.4] }
+        });
+        newLayers.push({
+          id: `${pfx}-roads-highway`, type: "line", source: srcId, "source-layer": "roads", minzoom: 4,
+          filter: ["==", kProp, "highway"],
+          paint: { "line-color": dark ? "#ea580c" : "#f59e0b", "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.9, 14, 4.6] }
+        });
+        newLayers.push({
+          id: `${pfx}-boundaries-region`, type: "line", source: srcId, "source-layer": "boundaries", minzoom: 4,
+          filter: ["!=", kProp, "country"],
+          paint: { "line-color": dark ? "#475569" : "#94a3b8", "line-width": 0.9, "line-dasharray": [4, 2] }
+        });
+        newLayers.push({
+          id: `${pfx}-boundaries-country`, type: "line", source: srcId, "source-layer": "boundaries",
+          filter: ["==", kProp, "country"],
+          paint: { "line-color": dark ? "#64748b" : "#64748b", "line-width": 1.6 }
+        });
+        newLayers.push({
+          id: `${pfx}-road-labels`, type: "symbol", source: srcId, "source-layer": "roads", minzoom: 12,
+          filter: ["in", kProp, ["literal", ["highway", "major_road", "medium_road", "minor_road"]]],
+          layout: {
+            "symbol-placement": "line",
+            "text-field": roadLbl,
+            "text-font": ["Noto Sans Regular"],
+            "text-size": ["interpolate", ["linear"], ["zoom"], 12, 9.5, 15, 11.5]
+          },
+          paint: {
+            "text-color": dark || isSatMode ? "#e2e8f0" : "#334155",
+            "text-halo-color": dark || isSatMode ? "#020617" : "#ffffff",
+            "text-halo-width": 1.4
+          }
+        });
+        if (maxZ >= 12) {
+          newLayers.push({
+            id: `${pfx}-pois-key`, type: "symbol", source: srcId, "source-layer": "pois", minzoom: 13,
+            filter: ["in", kProp, ["literal", ["hospital", "clinic", "pharmacy", "aerodrome", "station", "fuel", "drinking_water", "spring", "police", "fire_station", "shelter"]]],
+            layout: {
+              "text-field": lbl,
+              "text-font": ["Noto Sans Bold"],
+              "text-size": 10.5,
+              "text-optional": true
+            },
+            paint: {
+              "text-color": dark || isSatMode ? "#7dd3fc" : "#0369a1",
+              "text-halo-color": dark || isSatMode ? "#020617" : "#ffffff",
+              "text-halo-width": 1.5
+            }
+          });
+        }
+        newLayers.push({
+          id: `${pfx}-places-country`, type: "symbol", source: srcId, "source-layer": "places", maxzoom: 9,
+          filter: ["==", kProp, "country"],
+          layout: {
+            "text-field": lbl,
+            "text-font": ["Noto Sans Bold"],
+            "text-size": ["interpolate", ["linear"], ["zoom"], 1, 10.5, 5, 14, 8, 16]
+          },
+          paint: {
+            "text-color": dark || isSatMode ? "#f8fafc" : "#0f172a",
+            "text-halo-color": dark || isSatMode ? "#020617" : "#ffffff",
+            "text-halo-width": 2.0
+          }
+        });
+        newLayers.push({
+          id: `${pfx}-places`, type: "symbol", source: srcId, "source-layer": "places", minzoom: 3,
+          filter: ["in", kProp, ["literal", ["region", "locality", "city", "town"]]],
+          layout: {
+            "text-field": lbl,
+            "text-font": ["Noto Sans Bold"],
+            "text-size": ["interpolate", ["linear"], ["zoom"], 3, 9.5, 8, 12.5, 14, 15]
+          },
+          paint: {
+            "text-color": dark || isSatMode ? "#f8fafc" : "#1e293b",
+            "text-halo-color": dark || isSatMode ? "#020617" : "#ffffff",
+            "text-halo-width": 1.8
+          }
+        });
+        newLayers.push({
+          id: `${pfx}-places-sub`, type: "symbol", source: srcId, "source-layer": "places", minzoom: 11,
+          filter: ["in", kProp, ["literal", ["neighbourhood", "suburb", "quarter", "village", "hamlet"]]],
+          layout: {
+            "text-field": lbl,
+            "text-font": ["Noto Sans Regular"],
+            "text-size": ["interpolate", ["linear"], ["zoom"], 11, 10, 15, 12.5],
+            "text-optional": true
+          },
+          paint: {
+            "text-color": dark || isSatMode ? "#cbd5e1" : "#334155",
+            "text-halo-color": dark || isSatMode ? "#020617" : "#ffffff",
+            "text-halo-width": 1.5
+          }
+        });
+      }
+    };
+
+    let compositeAdded = false;
+    const ensureCompositeInserted = () => {
+      if (compositeAdded) return;
+      compositeAdded = true;
+      if (worldSourceCfg) appendProtomapsBase("world_src", "pm-world", 8);
+      if (emeaSourceCfg) appendProtomapsBase("emea_src", "pm-emea", 14);
+    };
+
+    for (const l of (style.layers || [])) {
+      if (l.source && l.source !== "openmaptiles") continue; // skip ne2_shaded external raster
+
+      if (l.id === "background") {
+        l.paint = { "background-color": isSatMode ? "#071a33" : (isGoogle ? (worldSourceCfg || emeaSourceCfg ? "#9bd1ff" : "#f1f3f4") : (worldSourceCfg || emeaSourceCfg ? "#071a33" : "#0b1120")) };
+        newLayers.push(l);
+        ensureCompositeInserted();
+        if (!vecSourceCfg) ensureSatInserted();
+        continue;
+      }
+
+      if (!hasAnyVector || !vecSourceCfg) continue; // composite-only or satellite-only without turkey_vector
+
+      // Keep crisp marine sea fill right underneath satellite raster so out-of-bounds sea/borders never render black void
+      if (isSatMode && l.id === "water") {
+        l.paint = { "fill-color": "#071a33", "fill-opacity": 0.95 };
+        newLayers.push(l);
+        ensureSatInserted();
+        continue;
+      }
+
+      // Hide other vector landuse fills in Satellite modes so real satellite imagery shines cleanly!
+      if (isSatMode && (l.type === "fill" || l.type === "fill-extrusion")) {
+        continue;
+      }
+
+      // Google Maps crisp bright daylight palette (Resim 1)
+      if (isGoogle) {
+        if (l.id === "landuse_residential") l.paint["fill-color"] = "#f1f3f4";
+        if (l.id === "park") {
+          l.paint["fill-color"] = "#c5e8c8";
+          l.paint["fill-outline-color"] = "#a3d9a8";
+        }
+        if (l.id === "landcover_wood") l.paint["fill-color"] = "#cdebd0";
+        if (l.id === "landcover_grass") l.paint["fill-color"] = "#dcf2de";
+        if (l.id === "landuse_hospital") l.paint["fill-color"] = "#fce8e6";
+        if (l.id === "landuse_school") l.paint["fill-color"] = "#f3e8fd";
+        if (l.id === "water") l.paint["fill-color"] = "#9bd1ff";
+        if (l.id === "waterway_river" || l.id === "waterway_other") l.paint["line-color"] = "#9bd1ff";
+        if (l.id === "building") {
+          l.minzoom = 12;
+          l.paint["fill-color"] = "#e5e7eb";
+          l.paint["fill-outline-color"] = "#d1d5db";
+        }
+        if (l.id === "road_minor_casing" || l.id === "bridge_street_casing") l.paint["line-color"] = "#d8dce0";
+        if (l.id === "road_minor") l.paint["line-color"] = "#ffffff";
+        if (l.id === "road_secondary_tertiary_casing" || l.id === "bridge_secondary_tertiary_casing") l.paint["line-color"] = "#d1d5db";
+        if (l.id === "road_secondary_tertiary" || l.id === "bridge_secondary_tertiary") l.paint["line-color"] = "#ffffff";
+        if (l.id === "road_trunk_primary_casing" || l.id === "bridge_trunk_primary_casing") l.paint["line-color"] = "#e5c158";
+        if (l.id === "road_trunk_primary" || l.id === "bridge_trunk_primary") l.paint["line-color"] = "#fde293";
+        if (l.id === "road_motorway_casing" || l.id === "bridge_motorway_casing") l.paint["line-color"] = "#d97706";
+        if (l.id === "road_motorway" || l.id === "bridge_motorway") l.paint["line-color"] = "#fbbc04";
+      }
+
+      // Satellite Hybrid (Resim 2 & 3 — Google Blue street overlays + high contrast labels!)
+      if (isSatMode) {
+        if (isPureSat) continue; // Saf Uydu hides road overlays/labels
+        if (l.id.includes("casing")) continue;
+        if (l.id.startsWith("road_") || l.id.startsWith("bridge_") || l.id.startsWith("tunnel_")) {
+          if (l.type !== "line") continue;
+          if (l.id.includes("motorway")) l.paint["line-color"] = "rgba(250, 204, 21, 0.85)";
+          else if (l.id.includes("trunk") || l.id.includes("primary")) l.paint["line-color"] = "rgba(56, 189, 248, 0.78)";
+          else l.paint["line-color"] = "rgba(56, 189, 248, 0.56)";
+        }
+        if (l.type === "symbol") {
+          l.paint = { ...(l.paint || {}), "text-color": "#ffffff", "text-halo-color": "#000000", "text-halo-width": 2.4 };
+        }
+      }
+
+      if (l.id === "building-3d") {
+        l.minzoom = 13.5;
+        l.layout = { ...(l.layout || {}), visibility: is3D && !isSatMode ? "visible" : "none" };
+      }
+      if (l.id === "highway-name-minor") l.minzoom = 13.5;
+      if (l.id === "poi_r1") l.minzoom = 14.5;
+      if (l.id === "poi_r7") l.minzoom = 15.5;
+      if (l.id === "poi_r20") l.minzoom = 16.5;
+
+      if (l.layout && l.layout["text-field"] && !String(l.id).includes("shield")) {
+        l.layout["text-field"] = trLabel;
+      }
+      newLayers.push(l);
+    }
+    ensureSatInserted();
+
+    if (vecSourceCfg && !isPureSat) {
+      newLayers.push({
+        id: "tr-housenumber",
+        type: "symbol",
+        source: "openmaptiles",
+        "source-layer": "housenumber",
+        minzoom: 16,
+        layout: { "text-field": ["get", "housenumber"], "text-font": ["Noto Sans Regular"], "text-size": 10 },
+        paint: {
+          "text-color": isSatMode ? "#ffffff" : "#475569",
+          "text-halo-color": isSatMode ? "#000000" : "#ffffff",
+          "text-halo-width": 1.4
+        }
+      });
+    }
+
+    style.layers = newLayers;
+    return style;
+  }
+
+  // ---- Initialize Lightweight Atlas Engine (only draws full vectors if needed) ----
+  const lfMap = L.map("lfMap", { preferCanvas: true, zoomControl: true, minZoom: 2, maxZoom: 18 }).setView([39.0, 35.2], 6);
+  lfMap.createPane("vectorBasePane").style.zIndex = 230;
+  lfMap.createPane("provClickPane").style.zIndex = 360;
+  lfMap.createPane("labelPane").style.zIndex = 390;
+
+  const reliefLayer = L.tileLayer("relief_tiles/{z}/{x}/{y}.webp", { maxNativeZoom: 6, maxZoom: 18, minZoom: 2, opacity: 0.55 }).addTo(lfMap);
+  const VectorCanvasTiles = L.GridLayer.extend({
+    options: { pane: "vectorBasePane", tileSize: 256, updateWhenIdle: true, keepBuffer: 1 },
+    createTile(coords) {
+      const canvas = document.createElement("canvas");
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = 256 * dpr; canvas.height = 256 * dpr;
+      const ctx = canvas.getContext("2d"); ctx.scale(dpr, dpr);
+      const z = coords.z, tx = coords.x, ty = coords.y, n = Math.pow(2, z);
+      const tile2lon = x => x / n * 360 - 180;
+      const tile2lat = y => { const k = Math.PI - 2 * Math.PI * y / n; return 180 / Math.PI * Math.atan(0.5 * (Math.exp(k) - Math.exp(-k))); };
+      const pad = 0.06, lonW = tile2lon(tx) - pad, lonE = tile2lon(tx + 1) + pad, latN = tile2lat(ty) + pad, latS = tile2lat(ty + 1) - pad;
+      const pxX = lon => ((lon + 180) / 360 * n - tx) * 256;
+      const pxY = lat => { const r = Math.max(-85, Math.min(85, lat)) * Math.PI / 180; return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n - ty) * 256; };
+      const hit = b => !(b[2] < latS || b[0] > latN || b[3] < lonW || b[1] > lonE);
+      const isDark = visualMode === "dark";
+
+      const drawPoly = (rings, fill, stroke, lw = 0.6) => {
+        ctx.beginPath();
+        for (const r of rings) { if (r.length < 2) continue; ctx.moveTo(pxX(r[0][1]), pxY(r[0][0])); for (let i = 1; i < r.length; i++) ctx.lineTo(pxX(r[i][1]), pxY(r[i][0])); ctx.closePath(); }
+        if (fill) { ctx.fillStyle = fill; ctx.fill("evenodd"); }
+        if (stroke) { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); }
+      };
+      const drawLines = (items, color, lw, dash = null) => {
+        if (!items.length) return;
+        ctx.beginPath();
+        for (let i = 0; i < items.length; i++) { const pts = items[i].l; if (pts.length < 2) continue; ctx.moveTo(pxX(pts[0][1]), pxY(pts[0][0])); for (let k = 1; k < pts.length; k++) ctx.lineTo(pxX(pts[k][1]), pxY(pts[k][0])); }
+        ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineCap = "round"; ctx.lineJoin = "round";
+        if (dash) ctx.setLineDash(dash); ctx.stroke(); if (dash) ctx.setLineDash([]);
+      };
+
+      for (const it of gIdx.national) if (hit(it.b)) drawPoly(it.r, isDark ? "rgba(18,28,49,0.28)" : "rgba(244,241,234,0.52)", isDark ? "rgba(56,189,248,0.58)" : "#475569", 1.1);
+      if (gIdx.hydroLoaded) {
+        for (const it of gridQuery(gIdx.parks, latS, lonW, latN, lonE, ++drawGenCounter)) drawPoly(it.r, isDark ? "rgba(16,85,60,0.35)" : "rgba(134,239,172,0.45)", null, 0);
+        for (const it of gridQuery(gIdx.urban, latS, lonW, latN, lonE, ++drawGenCounter)) drawPoly(it.r, isDark ? "rgba(51,65,85,0.42)" : "rgba(214,211,209,0.6)", null, 0);
+        if (z >= 7) drawLines(gridQuery(gIdx.rivers, latS, lonW, latN, lonE, ++drawGenCounter), isDark ? "rgba(34,211,238,0.55)" : "#0ea5e9", z >= 9 ? 1.5 : 0.9);
+        for (const it of gridQuery(gIdx.lakes, latS, lonW, latN, lonE, ++drawGenCounter)) drawPoly(it.r, isDark ? "rgba(14,116,144,0.72)" : "#7dd3fc", isDark ? "#38bdf8" : "#0284c7", 0.7);
+      }
+      if (z >= 8) {
+        ctx.beginPath();
+        for (const it of gridQuery(gIdx.districts, latS, lonW, latN, lonE, ++drawGenCounter)) { const r = it.r; ctx.moveTo(pxX(r[0][1]), pxY(r[0][0])); for (let i = 1; i < r.length; i++) ctx.lineTo(pxX(r[i][1]), pxY(r[i][0])); }
+        ctx.strokeStyle = "rgba(100,116,139,0.35)"; ctx.lineWidth = 0.65; ctx.setLineDash([3,3]); ctx.stroke(); ctx.setLineDash([]);
+      }
+      ctx.beginPath();
+      for (const it of gIdx.provLines) { if (!hit(it.b)) continue; const r = it.r; ctx.moveTo(pxX(r[0][1]), pxY(r[0][0])); for (let i = 1; i < r.length; i++) ctx.lineTo(pxX(r[i][1]), pxY(r[i][0])); }
+      ctx.strokeStyle = isDark ? "rgba(148,163,184,0.55)" : "rgba(71,85,105,0.55)"; ctx.lineWidth = 0.9; ctx.stroke();
+      drawLines(gIdx.borders.filter(it => hit(it.b)), isDark ? "#f59e0b" : "#be123c", 1.5, [6,4]);
+
+      if (gIdx.roadsLoaded) {
+        if (z >= 9 && gIdx.secLoaded) drawLines(gridQuery(gIdx.roadsS, latS, lonW, latN, lonE, ++drawGenCounter), isDark ? "rgba(100,116,139,0.6)" : "#cbd5e1", z >= 11 ? 1.5 : 0.85);
+        if (z >= 8) drawLines(gridQuery(gIdx.roadsP, latS, lonW, latN, lonE, ++drawGenCounter), isDark ? "rgba(226,232,240,0.7)" : "#fef08a", 1.2);
+        drawLines(gridQuery(gIdx.roadsT, latS, lonW, latN, lonE, ++drawGenCounter), "#f97316", z >= 8 ? 1.8 : 1.0);
+        const mot = gridQuery(gIdx.roadsM, latS, lonW, latN, lonE, ++drawGenCounter);
+        drawLines(mot, "#9a3412", 3.2); drawLines(mot, "#facc15", 1.7);
+      }
+      return canvas;
+    }
+  });
+  const vectorLayer = new VectorCanvasTiles().addTo(lfMap);
+  const demHillshadeLayer = L.tileLayer(`${DEM_BASE}/hillshade/{z}/{x}/{y}.png`, { minZoom: 6, maxZoom: 18, maxNativeZoom: 15, opacity: 0.78 });
+  const provHitLayer = L.layerGroup().addTo(lfMap);
+  const labelLayer = L.layerGroup().addTo(lfMap);
+  const poiLayer = L.layerGroup().addTo(lfMap);
+  const overlayLayer = L.layerGroup().addTo(lfMap);
+  const sdrSatLayer = L.layerGroup().addTo(lfMap);
+
+  const provPolygonMap = {};
+  for (const p of provPolysWithBounds) {
+    const poly = L.polygon(p.p, { pane: "provClickPane", color: "transparent", fillColor: "#0284c7", fillOpacity: 0, weight: 2 }).addTo(provHitLayer);
+    poly.on("mouseover", () => { if (!rulerMode && !addPinMode) poly.setStyle({ color: "#0284c7", fillOpacity: 0.12 }); });
+    poly.on("mouseout", () => poly.setStyle({ color: "transparent", fillOpacity: currentProv === p.slug ? 0.06 : 0 }));
+    poly.on("click", () => { if (!rulerMode && !addPinMode && currentProv !== p.slug) selectProvince(p.slug, false, true); });
+    provPolygonMap[p.slug] = poly;
+  }
+
+  function rebuildLabels() {
+    if (activeEngine !== "leaflet") return;
+    labelLayer.clearLayers();
+    const light = visualMode !== "dark";
+    for (const [la, lo, nm] of (adm.seaLabels || [])) L.marker([la, lo], { pane: "labelPane", interactive: false, icon: L.divIcon({ className: `sea-lbl ${light?"light":""}`, html: nm, iconSize: [140,18] }) }).addTo(labelLayer);
+    for (const p of adm.provinces) L.marker(p.c, { pane: "labelPane", interactive: false, icon: L.divIcon({ className: `prov-lbl ${light?"light":""}`, html: p.n.toUpperCase(), iconSize: [90,14] }) }).addTo(labelLayer);
+  }
+
+  // ---- Controls & Auto-Province Streaming ----
+  const catDiv = document.getElementById("catBoxes");
+  const catChecks = {};
+  for (const [code, info] of Object.entries(CATS)) {
+    const lbl = document.createElement("label");
+    lbl.innerHTML = `<input type="checkbox" ${info.on ? "checked" : ""} data-cat="${code}"><span class="dot" style="background:${info.color}"></span><span>${info.label}</span>`;
+    const cb = lbl.querySelector("input");
+    catChecks[code] = cb;
+    cb.addEventListener("change", () => { CATS[code].on = cb.checked; document.querySelectorAll("[data-preset]").forEach(x => x.classList.remove("active")); recomputePOIs(); });
+    catDiv.appendChild(lbl);
+  }
+
+  const sel = document.getElementById("provSelect");
+  for (const p of (window.__PROVINCES__ || [])) {
+    const opt = document.createElement("option");
+    opt.value = p.slug; opt.textContent = `${p.name} (${p.count.toLocaleString("tr-TR")})`;
+    sel.appendChild(opt);
+  }
+
+  window.__LOAD_PROVINCE__ = function(provName, rows) {
+    const slug = normSlug(provName);
+    loadedCache[slug] = rows;
+    loadingProvs.delete(slug);
+    if (currentProv === slug || !currentProv) {
+      currentProv = slug;
+      currentData = rows;
+      recomputePOIs();
+    }
+  };
+
+  function selectProvince(slug, skipFly, isManual = true) {
+    manualLockedProv = isManual && Boolean(slug);
+    currentProv = slug;
+    sel.value = slug;
+    for (const [k, poly] of Object.entries(provPolygonMap)) poly.setStyle({ fillOpacity: k === slug ? 0.06 : 0 });
+    if (!slug) {
+      currentData = [];
+      document.getElementById("routeBox").style.display = "none";
+      recomputePOIs();
+      return;
+    }
+    const meta = (window.__PROVINCES__ || []).find(p => p.slug === slug);
+    if (meta && !skipFly) flyToPoint(meta.lat, meta.lon, 11.5);
+    if (loadedCache[slug]) {
+      currentData = loadedCache[slug];
+      recomputePOIs();
+      return;
+    }
+    if (!loadingProvs.has(slug)) {
+      loadingProvs.add(slug);
+      document.getElementById("stats").textContent = `${slug} POI verisi yükleniyor…`;
+      loadScript(`poi_data/${slug}.js`).catch(() => loadingProvs.delete(slug));
+    }
+  }
+  sel.addEventListener("change", () => selectProvince(sel.value, false, true));
+
+  function checkAutoProvince() {
+    if (!autoProv || manualLockedProv) return;
+    const z = activeEngine === "maplibre" && mlReady ? mlMap.getZoom() : lfMap.getZoom();
+    if (z < 9.2) return;
+    const c = activeEngine === "maplibre" && mlReady ? mlMap.getCenter() : lfMap.getCenter();
+    for (const p of provPolysWithBounds) {
+      const b = p.b;
+      if (c.lat < b[0] || c.lat > b[2] || c.lng < b[1] || c.lng > b[3]) continue;
+      for (const ring of p.p) {
+        if (pointInRing(c.lat, c.lng, ring)) {
+          if (currentProv !== p.slug) selectProvince(p.slug, true, false);
+          return;
+        }
+      }
+    }
+  }
+
+  document.querySelectorAll("[data-preset]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-preset]").forEach(x => x.classList.remove("active"));
+      btn.classList.add("active");
+      const sets = { all: ["H","A","C","W","S","P","F","M"], med: ["H","C","P"], waterfood: ["W","M"], shelterfuel: ["S","F","A"] };
+      const allow = sets[btn.dataset.preset] || [];
+      for (const [c, info] of Object.entries(CATS)) { info.on = allow.includes(c); catChecks[c].checked = info.on; }
+      recomputePOIs();
+    });
+  });
+
+  document.getElementById("btnCritToggle").addEventListener("click", async () => {
+    showCritNational = !showCritNational;
+    document.getElementById("btnCritToggle").classList.toggle("active", showCritNational);
+    if (showCritNational && !critLoaded) {
+      document.getElementById("stats").textContent = "15.046 ulusal hastane/havaalanı yükleniyor…";
+      await loadScript("map_data/tr_critical_all.js").catch(() => {});
+      critLoaded = true;
+    }
+    recomputePOIs();
+  });
+
+  document.getElementById("btnAutoProv").addEventListener("click", () => {
+    autoProv = !autoProv;
+    if (autoProv) manualLockedProv = false;
+    document.getElementById("btnAutoProv").classList.toggle("active", autoProv);
+    if (autoProv) checkAutoProvince();
+  });
+
+  function placesApiUrl(q) {
+    if (location.protocol === "map:") return `map://localhost/pm/places/search?q=${encodeURIComponent(q)}&limit=15`;
+    if (location.protocol.startsWith("http")) return `${location.origin}/api/map/places/search?q=${encodeURIComponent(q)}&limit=15`;
+    return "";
+  }
+
+  async function queryGlobalPlaces(q) {
+    const u = placesApiUrl(q);
+    if (!u || !hasGeonames) return [];
+    try {
+      const r = await fetch(u).then(res => res.json());
+      if (r && r.ok && Array.isArray(r.results)) return r.results;
+    } catch {}
+    return [];
+  }
+
+  async function handleSearchOrCoord() {
+    const val = document.getElementById("searchBox").value.trim();
+    const parsed = parseCoordInput(val);
+    if (parsed) {
+      const [la, lo] = parsed;
+      setReferencePoint(la, lo, IS_EN ? "Target Coordinate" : "Hedef Koordinat");
+      flyToPoint(la, lo, 15.5);
+      setTimeout(checkAutoProvince, 400);
+      return;
+    }
+    if (!currentProv && !showCritNational && hasGeonames && val.length >= 2) {
+      const qLow = val.toLocaleLowerCase("tr-TR");
+      const trMatch = (window.__PROVINCES__ || []).find(p => p.name.toLocaleLowerCase("tr-TR") === qLow);
+      if (!trMatch) {
+        const hits = await queryGlobalPlaces(val);
+        worldPlacesQuery = qLow;
+        worldPlacesCache = hits;
+        recomputePOIs();
+        if (hits.length > 0) {
+          const top = hits[0];
+          const inEmea = emeaSourceCfg && top.lon >= -26 && top.lon <= 65 && top.lat >= 12 && top.lat <= 72.5;
+          setReferencePoint(top.lat, top.lon, `${top.name} (${top.country_code})`);
+          flyToPoint(top.lat, top.lon, inEmea ? 12.0 : 8.0);
+          return;
+        }
+      }
+    }
+    recomputePOIs();
+  }
+  let sTimer = null;
+  document.getElementById("searchBox").addEventListener("input", () => { clearTimeout(sTimer); sTimer = setTimeout(recomputePOIs, 120); });
+  document.getElementById("btnGoCoord").addEventListener("click", handleSearchOrCoord);
+  document.getElementById("searchBox").addEventListener("keydown", e => { if (e.key === "Enter") handleSearchOrCoord(); });
+
+  function flyToPoint(lat, lon, zoom, instant = false) {
+    lfMap.setView([lat, lon], Math.round(zoom), { animate: !instant });
+    if (mlReady && mlMap && activeEngine === "maplibre") {
+      if (instant) mlMap.jumpTo({ center: [lon, lat], zoom });
+      else mlMap.flyTo({ center: [lon, lat], zoom, duration: 550 });
+    }
+  }
+
+  function setReferencePoint(lat, lon, label = "Referans Konum") {
+    refPoint = [lat, lon, label]; targetPoint = null; streetRouteCoords = null; streetRouteMeta = null;
+    document.getElementById("routeBox").style.display = "none";
+    renderOverlays(); recomputePOIs();
+    fetchDemPoint(lat, lon).then(pt => {
+      if (pt && refPoint && !targetPoint) {
+        const rb = document.getElementById("routeBox");
+        rb.style.display = "block";
+        rb.innerHTML = `<b>${escHtml(label)}</b>${formatTerrainRiskHtml(pt)}`;
+      }
+    });
+  }
+
+  function selectTargetItem(x) {
+    targetPoint = x; streetRouteCoords = null; streetRouteMeta = null;
+    flyToPoint(x.lat, x.lon, 16.5);
+    if (refPoint) {
+      const km = haversineKm(refPoint[0], refPoint[1], x.lat, x.lon);
+      const br = bearingDeg(refPoint[0], refPoint[1], x.lat, x.lon);
+      const rb = document.getElementById("routeBox");
+      rb.style.display = "block";
+      rb.innerHTML = `<b>${IS_EN ? "Target" : "Hedef"}:</b> ${escHtml(x.nm || CATS[x.cat].label)}<br>${IS_EN ? "Direct" : "Kuş uçuşu"} <b>${km.toFixed(2)} km</b> • ${IS_EN ? "Bearing" : "Yön"} <b>${br}</b> • ~${Math.round(km/4.2*60)} min<br><span style="color:#94a3b8;font-size:10.5px">MGRS: ${toMGRS(x.lat, x.lon)} • UTM: ${toUTM(x.lat, x.lon)}<br>DMS: ${toDMS(x.lat, x.lon)}</span>`;
+      Promise.all([
+        fetchStreetRoute(refPoint[0], refPoint[1], x.lat, x.lon),
+        fetchDemPoint(x.lat, x.lon)
+      ]).then(async ([st, tgtDem]) => {
+        if (targetPoint !== x) return;
+        const elev = (st && st.elevation) ? st.elevation : await fetchDemProfile([[refPoint[0], refPoint[1]], [x.lat, x.lon]]);
+        const riskHtml = formatTerrainRiskHtml(tgtDem);
+        const profHtml = renderProfileSvg(elev);
+        if (st) {
+          const avStr = avoidZones.length ? ` • 🚧 ${avoidZones.length}` : "";
+          rb.innerHTML = `<b>${IS_EN ? "Target" : "Hedef"}:</b> ${escHtml(x.nm || CATS[x.cat].label)}<br><span style="color:#34d399">● ${IS_EN ? "Offline Route" : "Çevrimdışı Sokak Rotası"} (${routeMode === "drive" ? (IS_EN ? "Drive" : "Araç") : (IS_EN ? "Walk" : "Yaya")}${avStr}):</span> <b>${st.distance_km.toFixed(2)} km</b> • ${IS_EN ? "Walk" : "Yaya"} ~${st.walk_min} dk • ${IS_EN ? "Drive" : "Araç"} ~${st.drive_min} dk<br><span style="color:#94a3b8;font-size:10.5px">MGRS: ${toMGRS(x.lat, x.lon)} • UTM: ${toUTM(x.lat, x.lon)}</span>${riskHtml}${profHtml}`;
+        } else if (riskHtml || profHtml) {
+          rb.innerHTML = `<b>${IS_EN ? "Target" : "Hedef"}:</b> ${escHtml(x.nm || CATS[x.cat].label)}<br>${IS_EN ? "Direct" : "Kuş uçuşu"} <b>${km.toFixed(2)} km</b> • ${IS_EN ? "Bearing" : "Yön"} <b>${br}</b> • ~${Math.round(km/4.2*60)} min<br><span style="color:#94a3b8;font-size:10.5px">MGRS: ${toMGRS(x.lat, x.lon)} • UTM: ${toUTM(x.lat, x.lon)}</span>${riskHtml}${profHtml}`;
+        }
+      });
+    } else {
+      fetchDemPoint(x.lat, x.lon).then(tgtDem => {
+        if (tgtDem && targetPoint === x) {
+          const rb = document.getElementById("routeBox"); rb.style.display = "block";
+          rb.innerHTML = `<b>${escHtml(x.nm || CATS[x.cat].label)}</b>${formatTerrainRiskHtml(tgtDem)}`;
+        }
+      });
+    }
+    renderOverlays();
+  }
+
+  function recomputePOIs() {
+    const q = document.getElementById("searchBox").value.trim().toLocaleLowerCase("tr-TR");
+    const activeQ = /^\s*-?\d+(?:\.\d+)?\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/.test(q) ? "" : q;
+
+    if (!currentProv && !showCritNational) {
+      filteredCache = [];
+      poiLayer.clearLayers();
+      if (mlReady && mlMap && mlMap.getSource("tr-pois")) mlMap.getSource("tr-pois").setData({ type: "FeatureCollection", features: [] });
+      document.getElementById("stats").innerHTML = `<b>81 İl / 207.926 POI:</b> Yakınlaştığınız il otomatik açılır veya aşağıdan seçin.`;
+      const list = document.getElementById("list");
+      list.innerHTML = "";
+      let provs = [...(window.__PROVINCES__ || [])];
+      if (activeQ) provs = provs.filter(p => p.name.toLocaleLowerCase("tr-TR").includes(activeQ));
+      if (refPoint) provs.sort((a, b) => haversineKm(refPoint[0], refPoint[1], a.lat, a.lon) - haversineKm(refPoint[0], refPoint[1], b.lat, b.lon));
+      else provs.sort((a, b) => b.count - a.count);
+      const frag = document.createDocumentFragment();
+      for (const p of provs) {
+        const d = document.createElement("div"); d.className = "item";
+        const kmStr = refPoint ? ` • <b style="color:#fbbf24">${haversineKm(refPoint[0], refPoint[1], p.lat, p.lon).toFixed(0)} km</b>` : "";
+        d.innerHTML = `<div class="t"><span class="dot" style="background:#38bdf8;margin-right:7px"></span>${p.name}</div><div class="s">${p.count.toLocaleString("tr-TR")} acil nokta${kmStr}</div>`;
+        d.onclick = () => selectProvince(p.slug, false, true);
+        frag.appendChild(d);
+      }
+      if (hasGeonames && activeQ.length >= 2) {
+        if (worldPlacesQuery !== activeQ) {
+          clearTimeout(worldPlacesTimer);
+          const qSnap = activeQ;
+          worldPlacesTimer = setTimeout(async () => {
+            const hits = await queryGlobalPlaces(qSnap);
+            worldPlacesQuery = qSnap;
+            worldPlacesCache = hits;
+            recomputePOIs();
+          }, 180);
+        }
+        for (const gp of worldPlacesCache) {
+          const d = document.createElement("div"); d.className = "item";
+          const inEmea = emeaSourceCfg && gp.lon >= -26 && gp.lon <= 65 && gp.lat >= 12 && gp.lat <= 72.5;
+          const zTgt = inEmea ? 12.0 : 8.0;
+          const popStr = gp.population > 0 ? ` • ${Number(gp.population).toLocaleString("tr-TR")}` : "";
+          d.innerHTML = `<div class="t"><span class="dot" style="background:#10b981;margin-right:7px"></span>🌍 ${gp.name} (${gp.country_code})</div><div class="s">${gp.lat.toFixed(3)}, ${gp.lon.toFixed(3)}${popStr}</div>`;
+          d.onclick = () => {
+            setReferencePoint(gp.lat, gp.lon, `${gp.name} (${gp.country_code})`);
+            flyToPoint(gp.lat, gp.lon, zTgt);
+          };
+          frag.appendChild(d);
+        }
+      }
+      list.appendChild(frag);
+      return;
+    }
+
+    const srcRows = currentProv ? currentData : (window.__TR_CRITICAL__ || []);
+    const out = [];
+    for (let i = 0; i < srcRows.length; i++) {
+      const row = srcRows[i], cat = row[2];
+      if (!CATS[cat] || !CATS[cat].on) continue;
+      const nm = row[3] || "", ilce = row[4] || "", prov = row[5] || currentProv;
+      if (activeQ && !`${nm} ${ilce} ${prov} ${CATS[cat].label}`.toLocaleLowerCase("tr-TR").includes(activeQ)) continue;
+      const lat = row[0], lon = row[1];
+      const dist = refPoint ? haversineKm(refPoint[0], refPoint[1], lat, lon) : null;
+      out.push({ lat, lon, cat, nm, ilce, prov, dist, prio: CATS[cat].prio });
+    }
+    if (refPoint) out.sort((a, b) => a.dist - b.dist);
+    else out.sort((a, b) => a.prio - b.prio);
+    filteredCache = out;
+
+    if (mlReady && mlMap && mlMap.getSource("tr-pois")) {
+      const feats = new Array(out.length);
+      for (let i = 0; i < out.length; i++) {
+        const x = out[i];
+        feats[i] = {
+          type: "Feature",
+          geometry: { type: "Point", coordinates: [x.lon, x.lat] },
+          properties: {
+            cat: x.cat, color: CATS[x.cat].color, textColor: CATS[x.cat].textColor,
+            prio: x.prio, nm: x.nm || CATS[x.cat].label, ilce: x.ilce, prov: x.prov,
+            lat: x.lat, lon: x.lon, dist: x.dist !== null ? x.dist.toFixed(2) : ""
+          }
+        };
+      }
+      mlMap.getSource("tr-pois").setData({ type: "FeatureCollection", features: feats });
+    }
+
+    document.getElementById("stats").innerHTML = `<b>${currentProv || "Türkiye Geneli"}:</b> ${out.length.toLocaleString("tr-TR")} nokta${refPoint ? ` • <b>${refPoint[2]}</b> sırasıyla` : ""}`;
+    const list = document.getElementById("list");
+    list.innerHTML = "";
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < Math.min(out.length, 150); i++) {
+      const x = out[i], d = document.createElement("div");
+      d.className = "item";
+      d.innerHTML = `<div class="t"><span class="dot" style="background:${CATS[x.cat].color};margin-right:7px"></span>${x.nm || CATS[x.cat].label}</div><div class="s">${CATS[x.cat].label}${x.ilce ? " • " + x.ilce : ""}${!currentProv && x.prov ? " (" + x.prov + ")" : ""}${x.dist !== null ? ` • <b style="color:#fbbf24">${x.dist.toFixed(2)} km</b>` : ""}</div>`;
+      d.onclick = () => selectTargetItem(x);
+      frag.appendChild(d);
+    }
+    list.appendChild(frag);
+    drawLeafletVisiblePOIs();
+  }
+
+  let lfPoiTimer = null;
+  function drawLeafletVisiblePOIs() {
+    if (activeEngine !== "leaflet") return;
+    poiLayer.clearLayers();
+    if (!filteredCache.length) return;
+    const b = lfMap.getBounds().pad(0.15);
+    const maxDraw = currentProv ? 1500 : 1200;
+    let drawn = 0;
+    for (let i = 0; i < filteredCache.length && drawn < maxDraw; i++) {
+      const x = filteredCache[i];
+      if (!b.contains([x.lat, x.lon])) continue;
+      drawn++;
+      const m = L.circleMarker([x.lat, x.lon], { radius: x.cat === "H" || x.cat === "A" ? 6 : 4.2, color: "#fff", fillColor: CATS[x.cat].color, fillOpacity: 0.92, weight: 1.5 })
+        .bindPopup(`<b>${escHtml(x.nm || CATS[x.cat].label)}</b><br>${escHtml(CATS[x.cat].label)} ${x.ilce ? "— " + escHtml(x.ilce) : ""}<br><code>${x.lat.toFixed(5)}, ${x.lon.toFixed(5)}</code><br><code>MGRS: ${toMGRS(x.lat, x.lon)}</code><br><code>DMS: ${toDMS(x.lat, x.lon)}</code>${x.dist !== null ? "<br>" + (IS_EN ? "Dist" : "Mesafe") + ": <b>" + x.dist.toFixed(2) + " km</b>" : ""}${poiDeepLinks(x.nm || CATS[x.cat].label, x.lat, x.lon)}`).addTo(poiLayer);
+      m.on("click", () => { if (refPoint) selectTargetItem(x); else { targetPoint = x; renderOverlays(); } });
+    }
+  }
+
+  function renderOverlays() {
+    overlayLayer.clearLayers();
+    const glOverlays = [];
+    if (showIsochrone && isochroneGeoJson && Array.isArray(isochroneGeoJson.features)) {
+      const isoColors = { 60: "#8b5cf6", 30: "#f59e0b", 15: "#10b981" };
+      for (const ft of isochroneGeoJson.features) {
+        const mins = Number(ft.properties?.minutes || 60);
+        const col = isoColors[mins] || (mins <= 20 ? "#10b981" : (mins <= 40 ? "#f59e0b" : "#8b5cf6"));
+        const ring = ft.geometry?.coordinates?.[0] || [];
+        if (ring.length >= 4) {
+          L.polygon(ring.map(c => [c[1], c[0]]), { color: col, weight: 2, fillColor: col, fillOpacity: 0.14, interactive: false }).addTo(overlayLayer);
+          glOverlays.push({ type: "Feature", geometry: ft.geometry, properties: { kind: "iso", color: col, minutes: mins } });
+        }
+      }
+    }
+    if (refPoint) {
+      const [la, lo, lbl] = refPoint;
+      L.circleMarker([la, lo], { radius: 8, color: "#fff", fillColor: "#1a73e8", fillOpacity: 0.95, weight: 2.5 }).bindPopup(`<b>${lbl}</b>`).addTo(overlayLayer);
+      glOverlays.push({ type: "Feature", geometry: { type: "Point", coordinates: [lo, la] }, properties: { kind: "ref" } });
+      if (showRadar) {
+        for (const km of [1, 5, 10, 25]) {
+          L.circle([la, lo], { radius: km * 1000, color: "#1a73e8", weight: 1.2, dashArray: "4 4", fill: false, interactive: false }).addTo(overlayLayer);
+          glOverlays.push({ type: "Feature", geometry: { type: "LineString", coordinates: makeCirclePoly(la, lo, km) }, properties: { kind: "radar" } });
+        }
+      }
+      if (targetPoint) {
+        if (streetRouteCoords && streetRouteCoords.length >= 2) {
+          L.polyline(streetRouteCoords.map(c => [c[1], c[0]]), { color: "#10b981", weight: 4.5, interactive: false }).addTo(overlayLayer);
+          glOverlays.push({ type: "Feature", geometry: { type: "LineString", coordinates: streetRouteCoords }, properties: { kind: "street_route" } });
+        } else {
+          L.polyline([[la, lo], [targetPoint.lat, targetPoint.lon]], { color: "#f59e0b", weight: 2.5, dashArray: "6 6", interactive: false }).addTo(overlayLayer);
+          glOverlays.push({ type: "Feature", geometry: { type: "LineString", coordinates: [[lo, la], [targetPoint.lon, targetPoint.lat]] }, properties: { kind: "route" } });
+        }
+      }
+    }
+    if (rulerPts.length === 2) {
+      L.polyline(rulerPts, { color: "#ec4899", weight: 3, interactive: false }).addTo(overlayLayer);
+      glOverlays.push({ type: "Feature", geometry: { type: "LineString", coordinates: rulerPts.map(p => [p[1], p[0]]) }, properties: { kind: "ruler" } });
+    }
+    for (const rp of rulerPts) L.circleMarker(rp, { radius: 6, color: "#fff", fillColor: "#ec4899", fillOpacity: 1, weight: 2 }).addTo(overlayLayer);
+    if (demLosPts.length === 2) {
+      const losCol = !lastLosData ? "#38bdf8" : (lastLosData.clear ? (lastLosData.fresnel_60pct_clear ? "#10b981" : "#f59e0b") : "#ef4444");
+      L.polyline(demLosPts, { color: losCol, weight: 3, dashArray: "6 4", interactive: false }).addTo(overlayLayer);
+      glOverlays.push({ type: "Feature", geometry: { type: "LineString", coordinates: demLosPts.map(p => [p[1], p[0]]) }, properties: { kind: "ruler" } });
+      if (lastLosData && !lastLosData.clear && isFinite(lastLosData.obstruction_lat) && isFinite(lastLosData.obstruction_lon)) {
+        L.circleMarker([lastLosData.obstruction_lat, lastLosData.obstruction_lon], { radius: 8, color: "#fff", fillColor: "#ef4444", fillOpacity: 1, weight: 2.5 })
+          .bindPopup(`<b>⛔ ${IS_EN ? "RF Obstruction" : "Telsiz Engel Zirvesi"}</b><br>${Math.round(lastLosData.max_obstruction_m)} m`)
+          .addTo(overlayLayer);
+        glOverlays.push({ type: "Feature", geometry: { type: "Point", coordinates: [lastLosData.obstruction_lon, lastLosData.obstruction_lat] }, properties: { kind: "pin" } });
+      }
+    }
+    for (const lp of demLosPts) L.circleMarker(lp, { radius: 6, color: "#fff", fillColor: "#38bdf8", fillOpacity: 1, weight: 2 }).addTo(overlayLayer);
+    for (const p of customPins) {
+      L.circleMarker([p.lat, p.lon], { radius: 7, color: "#fff", fillColor: "#f59e0b", fillOpacity: 0.95, weight: 2 })
+        .bindPopup(`<b>${escHtml(p.note)}</b><br><code>${Number(p.lat).toFixed(5)}, ${Number(p.lon).toFixed(5)}</code><br><code>MGRS: ${toMGRS(p.lat, p.lon)}</code>${poiDeepLinks(p.note, p.lat, p.lon)}`)
+        .addTo(overlayLayer);
+      glOverlays.push({ type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: { kind: "pin" } });
+    }
+    for (const az of avoidZones) {
+      L.circle([az.lat, az.lon], { radius: az.r || 150, color: "#ef4444", weight: 2, dashArray: "4 4", fillOpacity: 0.18 })
+        .bindPopup(`<b>🚧 ${IS_EN ? "Blocked / Rubble Zone" : "Kapalı / Enkaz Bölgesi"}</b> (${az.r || 150}m)`)
+        .addTo(overlayLayer);
+      glOverlays.push({ type: "Feature", geometry: { type: "LineString", coordinates: makeCirclePoly(az.lat, az.lon, (az.r || 150) / 1000) }, properties: { kind: "radar" } });
+    }
+    sdrSatLayer.clearLayers();
+    if (sdrOverlayOn) {
+      for (const ov of satDumpOverlays) {
+        if (!ov.enabled || !Array.isArray(ov.bounds) || ov.bounds.length !== 4) continue;
+        const [s, w, n, e] = ov.bounds;
+        const url = `${location.origin}/api/sdr/satdump/image/${ov.rel_path}`;
+        L.imageOverlay(url, [[s, w], [n, e]], { opacity: ov.opacity || 0.68, interactive: false }).addTo(sdrSatLayer);
+      }
+      if (aprsStationsGeo && Array.isArray(aprsStationsGeo.features)) {
+        for (const ft of aprsStationsGeo.features) {
+          const [lo, la] = ft.geometry?.coordinates || [];
+          const pr = ft.properties || {};
+          if (!isFinite(la) || !isFinite(lo)) continue;
+          const tStr = pr.temp_c !== null && pr.temp_c !== undefined ? ` • ${pr.temp_c}°C` : "";
+          L.circleMarker([la, lo], { radius: 7, color: "#fff", fillColor: "#22d3ee", fillOpacity: 0.95, weight: 2 })
+            .bindPopup(`<b>📡 APRS ${escHtml(pr.callsign || "")}</b> [${escHtml(pr.maidenhead || "")}]${tStr}<br>${escHtml(pr.comment || "")}`)
+            .addTo(sdrSatLayer);
+          glOverlays.push({ type: "Feature", geometry: { type: "Point", coordinates: [lo, la] }, properties: { kind: "pin", nm: pr.callsign || "APRS" } });
+        }
+      }
+    }
+    if (mlReady && mlMap && mlMap.getSource("tr-overlays")) mlMap.getSource("tr-overlays").setData({ type: "FeatureCollection", features: glOverlays });
+    syncMapLibreSatDumpLayers();
+  }
+
+  function syncMapLibreSatDumpLayers() {
+    if (!mlReady || !mlMap || !mlMap.isStyleLoaded()) return;
+    for (const id of ["sdr-sat-img-layer"]) {
+      try { if (mlMap.getLayer(id)) mlMap.removeLayer(id); } catch {}
+    }
+    for (const id of ["sdr-sat-img-src"]) {
+      try { if (mlMap.getSource(id)) mlMap.removeSource(id); } catch {}
+    }
+    if (!sdrOverlayOn || !satDumpOverlays.length || location.protocol === "file:" || location.protocol === "map:") return;
+    const ov = satDumpOverlays.find(x => x.enabled && Array.isArray(x.bounds) && x.bounds.length === 4);
+    if (!ov) return;
+    const [s, w, n, e] = ov.bounds;
+    mlMap.addSource("sdr-sat-img-src", {
+      type: "image",
+      url: `${location.origin}/api/sdr/satdump/image/${ov.rel_path}`,
+      coordinates: [[w, n], [e, n], [e, s], [w, s]]
+    });
+    const beforeId = mlMap.getLayer("tr-prov-fill") ? "tr-prov-fill" : undefined;
+    mlMap.addLayer({ id: "sdr-sat-img-layer", type: "raster", source: "sdr-sat-img-src", paint: { "raster-opacity": ov.opacity || 0.68 } }, beforeId);
+  }
+
+  function persistPins() {
+    try { localStorage.setItem("siginak_custom_pins", JSON.stringify(customPins)); } catch {}
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: "siginak_pins_updated", pins: customPins }, "*");
+    }
+  }
+
+  function handleMapClick(lat, lon) {
+    if (addAvoidMode) {
+      addAvoidMode = false; document.getElementById("btnAddAvoid").classList.remove("active");
+      avoidZones.push({ lat, lon, r: 150 });
+      renderOverlays();
+      showMapToast(IS_EN ? "Obstacle zone added (150m). Recomputing route…" : "Enkaz/kapalı yol eklendi (150m). Rota güncelleniyor…");
+      if (refPoint && targetPoint) selectTargetItem(targetPoint);
+      return;
+    }
+    if (demLosMode) {
+      demLosPts.push([lat, lon]); if (demLosPts.length > 2) demLosPts = [[lat, lon]];
+      lastLosData = null;
+      if (demLosPts.length === 2) {
+        const rb = document.getElementById("routeBox"); rb.style.display = "block";
+        rb.innerHTML = `<b>📡 ${IS_EN ? "Checking radio LoS..." : "Telsiz görüş hattı hesaplanıyor..."}</b>`;
+        fetchDemLos(demLosPts[0], demLosPts[1], demLosFreqMhz).then(los => {
+          lastLosData = los;
+          if (los) {
+            rb.innerHTML = renderLosSvg(los);
+          } else {
+            rb.innerHTML = `<b>📡 Telsiz LoS:</b> ${IS_EN ? "Download Turkey SRTM DEM pack first." : "Önce Türkiye SRTM DEM paketini indirin."}`;
+          }
+          renderOverlays();
+        });
+      }
+      renderOverlays(); return;
+    }
+    if (rulerMode) {
+      rulerPts.push([lat, lon]); if (rulerPts.length > 2) rulerPts = [[lat, lon]];
+      if (rulerPts.length === 2) {
+        const km = haversineKm(rulerPts[0][0], rulerPts[0][1], rulerPts[1][0], rulerPts[1][1]);
+        const rb = document.getElementById("routeBox"); rb.style.display = "block";
+        rb.innerHTML = `<b>Cetvel:</b> ${km.toFixed(2)} km • ${bearingDeg(rulerPts[0][0], rulerPts[0][1], rulerPts[1][0], rulerPts[1][1])}`;
+        fetchDemProfile(rulerPts).then(prof => {
+          if (prof && rulerPts.length === 2) rb.innerHTML += renderProfileSvg(prof);
+        });
+      }
+      renderOverlays(); return;
+    }
+    if (addPinMode) {
+      addPinMode = false; document.getElementById("btnAddPin").classList.remove("active");
+      let modal = document.getElementById("pinInputModal");
+      if (!modal) {
+        modal = document.createElement("div");
+        modal.id = "pinInputModal";
+        modal.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(2,6,23,.68);display:flex;align-items:center;justify-content:center";
+        modal.innerHTML = `<div style="background:#0f172a;border:1px solid #334155;border-radius:12px;padding:16px;width:300px;max-width:90vw;color:#e2e8f0;font:13px system-ui"><div style="font-weight:700;margin-bottom:8px">${IS_EN ? "Field Pin Note" : "Saha İşareti Notu"}</div><input id="pinNoteInput" type="text" value="${IS_EN ? "Field Pin" : "Saha Noktası"}" style="width:100%;padding:8px;border-radius:8px;border:1px solid #475569;background:#090d16;color:#fff;margin-bottom:10px"><div style="display:flex;gap:8px;justify-content:flex-end"><button id="pinNoteCancel" style="padding:6px 12px;border-radius:7px;border:1px solid #334155;background:#1e293b;color:#cbd5e1;cursor:pointer">${IS_EN ? "Cancel" : "İptal"}</button><button id="pinNoteOk" style="padding:6px 12px;border-radius:7px;border:none;background:#f59e0b;color:#000;font-weight:700;cursor:pointer">${IS_EN ? "Save" : "Kaydet"}</button></div></div>`;
+        document.body.appendChild(modal);
+      }
+      const inp = document.getElementById("pinNoteInput");
+      inp.value = IS_EN ? "Field Pin" : "Saha Noktası";
+      modal.style.display = "flex";
+      setTimeout(() => { inp.focus(); inp.select(); }, 30);
+      const savePin = () => {
+        const note = inp.value.trim();
+        modal.style.display = "none";
+        if (note) { customPins.push({ lat, lon, note }); persistPins(); renderOverlays(); }
+      };
+      document.getElementById("pinNoteOk").onclick = savePin;
+      document.getElementById("pinNoteCancel").onclick = () => { modal.style.display = "none"; };
+      inp.onkeydown = e => { if (e.key === "Enter") savePin(); if (e.key === "Escape") modal.style.display = "none"; };
+      return;
+    }
+    setReferencePoint(lat, lon, IS_EN ? "Selected Point" : "Seçili Nokta");
+  }
+
+  lfMap.on("click", ev => handleMapClick(ev.latlng.lat, ev.latlng.lng));
+  lfMap.on("zoomend", () => { if (activeEngine === "leaflet") { if (lfMap.getZoom() >= 8) ensureAtlasDetails(true); rebuildLabels(); drawLeafletVisiblePOIs(); checkAutoProvince(); } updateHUD(); });
+  lfMap.on("moveend", () => { if (activeEngine === "leaflet") { clearTimeout(lfPoiTimer); lfPoiTimer = setTimeout(() => { drawLeafletVisiblePOIs(); checkAutoProvince(); }, 120); } updateHUD(); });
+  lfMap.on("mousemove", ev => { document.getElementById("coordsHUD").textContent = `${ev.latlng.lat.toFixed(4)}, ${ev.latlng.lng.toFixed(4)} | MGRS: ${toMGRS(ev.latlng.lat, ev.latlng.lng)} | Zoom: ${lfMap.getZoom()}`; });
+
+  function updateHUD() {
+    const c = activeEngine === "maplibre" && mlReady ? mlMap.getCenter() : lfMap.getCenter();
+    const z = activeEngine === "maplibre" && mlReady ? mlMap.getZoom().toFixed(1) : lfMap.getZoom();
+    document.getElementById("coordsHUD").textContent = `${c.lat.toFixed(4)}, ${c.lng.toFixed(4)} | MGRS: ${toMGRS(c.lat, c.lng)} | Zoom: ${z}`;
+  }
+
+  // ---- Action Buttons ----
+  function showMapToast(msg, isWarn = false) {
+    let el = document.getElementById("mapToast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "mapToast";
+      el.style.cssText = "position:fixed;bottom:48px;left:50%;transform:translateX(-50%);z-index:9999;background:rgba(15,23,42,.95);color:#f8fafc;border:1px solid #334155;padding:8px 14px;border-radius:8px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.45);max-width:90vw;text-align:center";
+      document.body.appendChild(el);
+    }
+    el.style.borderColor = isWarn ? "#f59e0b" : "#38bdf8";
+    el.textContent = msg;
+    el.style.display = "block";
+    clearTimeout(window.__toastTmr);
+    window.__toastTmr = setTimeout(() => { el.style.display = "none"; }, 3600);
+  }
+  document.getElementById("btnGPS").addEventListener("click", () => {
+    if (!navigator.geolocation) return showMapToast(IS_EN ? "Geolocation unsupported in this browser. Click map to set reference." : "Tarayıcı konum desteklemiyor. Haritaya tıklayarak referans nokta seçebilirsiniz.", true);
+    navigator.geolocation.getCurrentPosition(
+      pos => { setReferencePoint(pos.coords.latitude, pos.coords.longitude, IS_EN ? "GPS Position" : "GPS Konumu"); flyToPoint(pos.coords.latitude, pos.coords.longitude, 15.5); },
+      err => showMapToast((IS_EN ? "GPS error (" : "Konum alınamadı (") + err.message + (IS_EN ? "). Click map to set point." : "). Haritaya tıklayarak konum belirleyebilirsiniz."), true)
+    );
+  });
+  document.getElementById("btnRadar").addEventListener("click", () => { showRadar = !showRadar; document.getElementById("btnRadar").classList.toggle("active", showRadar); if (showRadar && !refPoint) setReferencePoint(lfMap.getCenter().lat, lfMap.getCenter().lng, IS_EN ? "Center" : "Merkez"); else renderOverlays(); });
+  function syncDemHillshadeLayer() {
+    if (demHillshadeOn) {
+      if (!lfMap.hasLayer(demHillshadeLayer)) demHillshadeLayer.addTo(lfMap);
+    } else {
+      if (lfMap.hasLayer(demHillshadeLayer)) lfMap.removeLayer(demHillshadeLayer);
+    }
+    if (mlReady && mlMap && mlMap.getLayer("tr-dem-hillshade")) {
+      mlMap.setLayoutProperty("tr-dem-hillshade", "visibility", demHillshadeOn ? "visible" : "none");
+    }
+  }
+  document.getElementById("btnDemHillshade").addEventListener("click", () => {
+    demHillshadeOn = !demHillshadeOn;
+    document.getElementById("btnDemHillshade").classList.toggle("active", demHillshadeOn);
+    if (demHillshadeOn && !demAvailable) {
+      showMapToast(IS_EN ? "No SRTM DEM tiles installed — download 'map_tr_srtm_dem' in Setup Wizard." : "Henüz SRTM DEM verisi yüklü değil — Kurulum Sihirbazından SRTM DEM indirin.", true);
+    }
+    syncDemHillshadeLayer();
+  });
+  document.getElementById("btnSdrOverlay").addEventListener("click", async () => {
+    sdrOverlayOn = !sdrOverlayOn;
+    document.getElementById("btnSdrOverlay").classList.toggle("active", sdrOverlayOn);
+    if (sdrOverlayOn && location.protocol.startsWith("http")) {
+      try {
+        const [ap, sd] = await Promise.all([
+          fetch(`${location.origin}/api/sdr/aprs/export.geojson`).then(r => r.json()),
+          fetch(`${location.origin}/api/sdr/satdump/list`).then(r => r.json()),
+        ]);
+        aprsStationsGeo = ap;
+        satDumpOverlays = Array.isArray(sd?.overlays) ? sd.overlays : [];
+        const apN = aprsStationsGeo?.features?.length || 0;
+        const sdN = satDumpOverlays.length;
+        showMapToast(IS_EN ? `SDR Layer: ${apN} APRS, ${sdN} SatDump` : `SDR Katmanı: ${apN} APRS istasyonu, ${sdN} SatDump uydu görseli`);
+      } catch {}
+    }
+    renderOverlays();
+  });
+  document.getElementById("btnDemLos").addEventListener("click", () => {
+    demLosMode = !demLosMode; rulerMode = false; addPinMode = false; addAvoidMode = false; demLosPts = []; lastLosData = null;
+    document.getElementById("btnDemLos").classList.toggle("active", demLosMode);
+    document.getElementById("btnRuler").classList.remove("active");
+    document.getElementById("btnAddPin").classList.remove("active");
+    document.getElementById("btnAddAvoid").classList.remove("active");
+    if (demLosMode) showMapToast(IS_EN ? "Click A and B on map for Radio Line-of-Sight" : "Telsiz görüş hattı için haritada A ve B noktalarına tıklayın");
+    renderOverlays();
+  });
+  document.getElementById("btnRuler").addEventListener("click", () => { rulerMode = !rulerMode; addPinMode = false; addAvoidMode = false; demLosMode = false; rulerPts = []; document.getElementById("btnRuler").classList.toggle("active", rulerMode); document.getElementById("btnAddPin").classList.remove("active"); document.getElementById("btnAddAvoid").classList.remove("active"); document.getElementById("btnDemLos").classList.remove("active"); renderOverlays(); });
+  document.getElementById("btnAddPin").addEventListener("click", () => { addPinMode = !addPinMode; rulerMode = false; addAvoidMode = false; demLosMode = false; document.getElementById("btnAddPin").classList.toggle("active", addPinMode); document.getElementById("btnRuler").classList.remove("active"); document.getElementById("btnAddAvoid").classList.remove("active"); document.getElementById("btnDemLos").classList.remove("active"); });
+  document.getElementById("btnAddAvoid").addEventListener("click", () => { addAvoidMode = !addAvoidMode; rulerMode = false; addPinMode = false; demLosMode = false; document.getElementById("btnAddAvoid").classList.toggle("active", addAvoidMode); document.getElementById("btnRuler").classList.remove("active"); document.getElementById("btnAddPin").classList.remove("active"); document.getElementById("btnDemLos").classList.remove("active"); });
+  async function fetchAndShowIsochrones(la, lo) {
+    const av = avoidZones.map(z => `${z.lat.toFixed(5)},${z.lon.toFixed(5)},${z.r || 150}`).join(";");
+    const qs = `lat=${la.toFixed(6)}&lon=${lo.toFixed(6)}&mode=${routeMode}&mins=15,30,60${av ? "&avoid=" + encodeURIComponent(av) : ""}`;
+    try {
+      const r = await fetch(`${ISO_BASE}?${qs}`);
+      if (!r.ok) {
+        showMapToast(IS_EN ? "Isochrones require turkey_routes.bin road graph." : "İzokron için yol grafiği (turkey_routes.bin) gerekli.", true);
+        return;
+      }
+      const gj = await r.json();
+      if (gj && Array.isArray(gj.features) && gj.features.length) {
+        isochroneGeoJson = gj;
+        showIsochrone = true;
+        document.getElementById("btnIsochrone").classList.add("active");
+        const rb = document.getElementById("routeBox"); rb.style.display = "block";
+        const badges = gj.features.slice().reverse().map(f => {
+          const m = f.properties?.minutes || 0;
+          const col = m <= 20 ? "#10b981" : (m <= 40 ? "#f59e0b" : "#a78bfa");
+          return `<span style="color:${col};font-weight:700">${m} dk</span> (${Number(f.properties?.max_dist_km || 0).toFixed(1)} km)`;
+        }).join(" • ");
+        rb.innerHTML = `<b>🕸 ${IS_EN ? "Road Reachability Isochrones" : "Gerçek Yol Erişim İzokronu"}</b> (${routeMode === "drive" ? (IS_EN ? "Drive" : "Araç") : (IS_EN ? "Walk" : "Yaya")}):<div style="margin-top:3px;font-size:11px">${badges}</div>`;
+        renderOverlays();
+      }
+    } catch {
+      showMapToast(IS_EN ? "Isochrone query failed." : "İzokron hesaplanamadı.", true);
+    }
+  }
+
+  document.getElementById("btnIsochrone").addEventListener("click", async () => {
+    if (showIsochrone) {
+      showIsochrone = false;
+      isochroneGeoJson = null;
+      document.getElementById("btnIsochrone").classList.remove("active");
+      renderOverlays();
+      return;
+    }
+    const c = refPoint ? [refPoint[0], refPoint[1]] : [lfMap.getCenter().lat, lfMap.getCenter().lng];
+    if (!refPoint) setReferencePoint(c[0], c[1], IS_EN ? "Isochrone Origin" : "İzokron Merkezi");
+    await fetchAndShowIsochrones(c[0], c[1]);
+  });
+
+  document.getElementById("btnRouteMode").addEventListener("click", () => {
+    routeMode = routeMode === "walk" ? "drive" : "walk";
+    const el = document.getElementById("btnRouteMode");
+    el.textContent = routeMode === "drive" ? (IS_EN ? "Drive" : "Araç") : (IS_EN ? "Walk" : "Yaya");
+    el.classList.toggle("active", routeMode === "drive");
+    if (refPoint && targetPoint) selectTargetItem(targetPoint);
+    if (showIsochrone && refPoint) fetchAndShowIsochrones(refPoint[0], refPoint[1]);
+  });
+  document.getElementById("btnClearPins").addEventListener("click", () => { rulerMode = false; addPinMode = false; addAvoidMode = false; demLosMode = false; showIsochrone = false; isochroneGeoJson = null; avoidZones = []; rulerPts = []; demLosPts = []; lastLosData = null; refPoint = null; targetPoint = null; streetRouteCoords = null; streetRouteMeta = null; customPins = []; try { localStorage.removeItem("siginak_custom_pins"); } catch {} persistPins(); document.getElementById("routeBox").style.display = "none"; document.getElementById("btnAddAvoid").classList.remove("active"); document.getElementById("btnDemLos").classList.remove("active"); document.getElementById("btnIsochrone").classList.remove("active"); renderOverlays(); recomputePOIs(); });
+
+  const escXml = s => String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const triggerBlobDownload = (blob, filename) => {
+    const a = document.createElement("a");
+    const u = URL.createObjectURL(blob);
+    a.href = u;
+    a.download = filename;
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      try { a.remove(); } catch {}
+      URL.revokeObjectURL(u);
+    }, 2000);
+  };
+  const hasExportableData = () =>
+    collectExportPoints().length > 0 ||
+    avoidZones.length > 0 ||
+    (streetRouteCoords && streetRouteCoords.length >= 2) ||
+    Boolean(isochroneGeoJson?.features?.length);
+  const warnEmptyExport = () => {
+    showMapToast(
+      IS_EN
+        ? "First set a Reference point, Field Pin, Route or Obstacle on the map."
+        : "Dışa aktarmak için önce haritada Konum, Özel Pin, Rota veya Enkaz ekleyin.",
+      true
+    );
+  };
+  const collectExportPoints = () => {
+    const pts = [...customPins];
+    if (refPoint) pts.push({ lat: refPoint[0], lon: refPoint[1], note: refPoint[2] || "Referans" });
+    if (targetPoint) pts.push({ lat: targetPoint.lat, lon: targetPoint.lon, note: targetPoint.nm || "Hedef" });
+    return pts;
+  };
+  function buildKmlString() {
+    const pts = collectExportPoints();
+    const pms = pts.map(p => `    <Placemark><name>${escXml(p.note)}</name><Point><coordinates>${p.lon},${p.lat},0</coordinates></Point></Placemark>`);
+    for (const az of avoidZones) {
+      pms.push(`    <Placemark><name>${escXml("Engel/Enkaz (" + (az.r || 150) + "m)")}</name><Point><coordinates>${az.lon},${az.lat},0</coordinates></Point></Placemark>`);
+    }
+    if (streetRouteCoords && streetRouteCoords.length >= 2) {
+      const cStr = streetRouteCoords.map(c => `${c[0]},${c[1]},0`).join(" ");
+      pms.push(`    <Placemark><name>Acil Rota</name><LineString><coordinates>${cStr}</coordinates></LineString></Placemark>`);
+    }
+    if (isochroneGeoJson && Array.isArray(isochroneGeoJson.features)) {
+      for (const ft of isochroneGeoJson.features) {
+        const ring = ft.geometry?.coordinates?.[0] || [];
+        if (ring.length >= 4) {
+          const rStr = ring.map(c => `${c[0]},${c[1]},0`).join(" ");
+          pms.push(`    <Placemark><name>${escXml((ft.properties?.minutes || 0) + " dk İzokron")}</name><Polygon><outerBoundaryIs><LinearRing><coordinates>${rStr}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`);
+        }
+      }
+    }
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document><name>SIĞINAK PORTAL</name>\n${pms.join("\n")}\n  </Document>\n</kml>`;
+  }
+  function zipStoreSingleFile(name, dataBytes) {
+    const crcTable = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1); crcTable[n] = c >>> 0; }
+    let crc = 0xffffffff;
+    for (let i = 0; i < dataBytes.length; i++) crc = crcTable[(crc ^ dataBytes[i]) & 0xff] ^ (crc >>> 8);
+    crc = (crc ^ 0xffffffff) >>> 0;
+    const nameBytes = new TextEncoder().encode(name);
+    const lfh = new Uint8Array(30 + nameBytes.length);
+    const dvL = new DataView(lfh.buffer);
+    dvL.setUint32(0, 0x04034b50, true); dvL.setUint16(4, 20, true); dvL.setUint16(8, 0, true);
+    dvL.setUint32(14, crc, true); dvL.setUint32(18, dataBytes.length, true); dvL.setUint32(22, dataBytes.length, true);
+    dvL.setUint16(26, nameBytes.length, true); lfh.set(nameBytes, 30);
+    const cd = new Uint8Array(46 + nameBytes.length);
+    const dvC = new DataView(cd.buffer);
+    dvC.setUint32(0, 0x02014b50, true); dvC.setUint16(4, 20, true); dvC.setUint16(6, 20, true);
+    dvC.setUint32(16, crc, true); dvC.setUint32(20, dataBytes.length, true); dvC.setUint32(24, dataBytes.length, true);
+    dvC.setUint16(28, nameBytes.length, true); cd.set(nameBytes, 46);
+    const eocd = new Uint8Array(22);
+    const dvE = new DataView(eocd.buffer);
+    dvE.setUint32(0, 0x06054b50, true); dvE.setUint16(8, 1, true); dvE.setUint16(10, 1, true);
+    dvE.setUint32(12, cd.length, true); dvE.setUint32(16, lfh.length + dataBytes.length, true);
+    const out = new Uint8Array(lfh.length + dataBytes.length + cd.length + eocd.length);
+    out.set(lfh, 0); out.set(dataBytes, lfh.length);
+    out.set(cd, lfh.length + dataBytes.length); out.set(eocd, lfh.length + dataBytes.length + cd.length);
+    return out;
+  }
+  async function extractKmlFromKmzBuffer(buf) {
+    const u8 = new Uint8Array(buf);
+    const dv = new DataView(buf);
+    let off = 0;
+    while (off + 30 <= u8.length) {
+      if (dv.getUint32(off, true) !== 0x04034b50) break;
+      const comp = dv.getUint16(off + 8, true);
+      const compSz = dv.getUint32(off + 18, true);
+      const nLen = dv.getUint16(off + 26, true);
+      const exLen = dv.getUint16(off + 28, true);
+      const fname = new TextDecoder().decode(u8.subarray(off + 30, off + 30 + nLen));
+      const dStart = off + 30 + nLen + exLen;
+      const dEnd = dStart + compSz;
+      if (fname.toLowerCase().endsWith(".kml") && dEnd <= u8.length) {
+        const raw = u8.subarray(dStart, dEnd);
+        if (comp === 0) return new TextDecoder().decode(raw);
+        if (comp === 8 && typeof DecompressionStream !== "undefined") {
+          const ds = new DecompressionStream("deflate-raw");
+          const resp = new Response(new Blob([raw]).stream().pipeThrough(ds));
+          return await resp.text();
+        }
+      }
+      off = dEnd;
+    }
+    throw new Error("KMZ içinde doc.kml bulunamadı");
+  }
+  function buildCotXmlBundle() {
+    const now = new Date();
+    const stale = new Date(now.getTime() + 6 * 3600 * 1000);
+    const tIso = now.toISOString(), sIso = stale.toISOString();
+    const evs = [];
+    for (const [idx, p] of collectExportPoints().entries()) {
+      const uid = `SIGINAK-PIN-${idx}-${Math.abs(Math.round(p.lat * 1e4))}`;
+      const cType = (targetPoint && Math.abs(p.lat - targetPoint.lat) < 1e-5) ? "a-f-G-U-C-V" : (refPoint && Math.abs(p.lat - refPoint[0]) < 1e-5 ? "a-f-G-U-C" : "b-m-p-s-p-i");
+      evs.push(`  <event version="2.0" uid="${escXml(uid)}" type="${cType}" how="h-g-i-g-o" time="${tIso}" start="${tIso}" stale="${sIso}">\n    <point lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}" hae="9999999.0" ce="9999999.0" le="9999999.0"/>\n    <detail><contact callsign="${escXml(p.note || "PIN")}"/><remarks>SIĞINAK PORTAL ${escXml(toMGRS(p.lat, p.lon))}</remarks></detail>\n  </event>`);
+    }
+    for (const [idx, az] of avoidZones.entries()) {
+      evs.push(`  <event version="2.0" uid="SIGINAK-HAZARD-${idx}" type="a-h-G" how="h-g-i-g-o" time="${tIso}" start="${tIso}" stale="${sIso}">\n    <point lat="${az.lat.toFixed(6)}" lon="${az.lon.toFixed(6)}" hae="9999999.0" ce="9999999.0" le="9999999.0"/>\n    <detail><contact callsign="ENKAZ-${idx + 1}"/><remarks>Engel/Kapalı Alan (${az.r || 150}m)</remarks></detail>\n  </event>`);
+    }
+    if (streetRouteCoords && streetRouteCoords.length >= 2) {
+      const links = streetRouteCoords.map(c => `      <link point="${c[1].toFixed(6)},${c[0].toFixed(6)}"/>`).join("\n");
+      evs.push(`  <event version="2.0" uid="SIGINAK-ROUTE-1" type="u-d-f" how="h-e" time="${tIso}" start="${tIso}" stale="${sIso}">\n    <point lat="${streetRouteCoords[0][1].toFixed(6)}" lon="${streetRouteCoords[0][0].toFixed(6)}" hae="9999999.0" ce="9999999.0" le="9999999.0"/>\n    <detail>\n      <contact callsign="Acil Rota"/>\n${links}\n    </detail>\n  </event>`);
+    }
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<events>\n${evs.join("\n")}\n</events>`;
+  }
+
+  document.getElementById("btnExportGpx").addEventListener("click", () => {
+    if (!hasExportableData()) return warnEmptyExport();
+    const pts = collectExportPoints();
+    const wpts = pts.map(p => `  <wpt lat="${p.lat}" lon="${p.lon}"><name>${escXml(p.note)}</name></wpt>`).join("\n");
+    const trkPts = (streetRouteCoords || []).map(c => `      <trkpt lat="${c[1]}" lon="${c[0]}"></trkpt>`).join("\n");
+    const trk = trkPts ? `\n  <trk><name>Acil Rota</name><trkseg>\n${trkPts}\n  </trkseg></trk>` : "";
+    const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="SIGINAK_PORTAL">\n${wpts}${trk}\n</gpx>`;
+    triggerBlobDownload(new Blob([gpx], { type: "application/gpx+xml" }), "siginak_saha_pinleri.gpx");
+    showMapToast(IS_EN ? `Saved siginak_saha_pinleri.gpx (${pts.length} pts)` : `Kaydedildi: siginak_saha_pinleri.gpx (${pts.length} nokta)`);
+  });
+  document.getElementById("btnExportKmz").addEventListener("click", () => {
+    if (!hasExportableData()) return warnEmptyExport();
+    const pts = collectExportPoints();
+    const kml = buildKmlString();
+    const kmzBytes = zipStoreSingleFile("doc.kml", new TextEncoder().encode(kml));
+    triggerBlobDownload(new Blob([kmzBytes], { type: "application/vnd.google-earth.kmz" }), "siginak_saha_paketi.kmz");
+    showMapToast(IS_EN ? `Saved siginak_saha_paketi.kmz (${pts.length} pts)` : `Kaydedildi: siginak_saha_paketi.kmz (${pts.length} nokta)`);
+  });
+  document.getElementById("btnExportCot").addEventListener("click", () => {
+    if (!hasExportableData()) return warnEmptyExport();
+    const pts = collectExportPoints();
+    const xml = buildCotXmlBundle();
+    triggerBlobDownload(new Blob([xml], { type: "application/xml" }), "siginak_atak.cot");
+    showMapToast(IS_EN ? `Saved siginak_atak.cot (${pts.length} events)` : `Kaydedildi: siginak_atak.cot (${pts.length} CoT öğesi)`);
+  });
+  document.getElementById("btnImportGpx").addEventListener("click", () => document.getElementById("gpxFileInput").click());
+  document.getElementById("gpxFileInput").addEventListener("change", async e => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    let added = 0;
+    try {
+      const low = f.name.toLowerCase();
+      if (low.endsWith(".json") || low.endsWith(".geojson")) {
+        const g = JSON.parse(await f.text());
+        const feats = Array.isArray(g?.features) ? g.features : (g?.type === "Feature" ? [g] : []);
+        for (const ft of feats) {
+          const geom = ft?.geometry;
+          const note = ft?.properties?.name || ft?.properties?.note || "Pin";
+          if (geom?.type === "Point" && Array.isArray(geom.coordinates) && geom.coordinates.length >= 2) {
+            const lo = Number(geom.coordinates[0]), la = Number(geom.coordinates[1]);
+            if (isFinite(la) && isFinite(lo)) { customPins.push({ lat: la, lon: lo, note }); added++; }
+          } else if (geom?.type === "MultiPoint" && Array.isArray(geom.coordinates)) {
+            for (const c of geom.coordinates) {
+              const lo = Number(c[0]), la = Number(c[1]);
+              if (isFinite(la) && isFinite(lo)) { customPins.push({ lat: la, lon: lo, note }); added++; }
+            }
+          } else if (geom?.type === "LineString" && Array.isArray(geom.coordinates) && geom.coordinates.length >= 2) {
+            streetRouteCoords = geom.coordinates.map(c => [Number(c[0]), Number(c[1])]).filter(c => isFinite(c[0]) && isFinite(c[1]));
+            added += streetRouteCoords.length > 0 ? 1 : 0;
+          }
+        }
+      } else {
+        const xmlTxt = low.endsWith(".kmz") ? await extractKmlFromKmzBuffer(await f.arrayBuffer()) : await f.text();
+        const doc = new DOMParser().parseFromString(xmlTxt, "text/xml");
+        if (doc.querySelector("parsererror")) throw new Error("XML parse error");
+        const cotEvents = doc.querySelectorAll("event");
+        cotEvents.forEach(ev => {
+          const pt = ev.querySelector("point");
+          const tp = ev.getAttribute("type") || "";
+          const callsign = ev.querySelector("detail contact")?.getAttribute("callsign") || ev.getAttribute("uid") || "CoT Pin";
+          const linkPts = [];
+          ev.querySelectorAll("detail link[point]").forEach(lk => {
+            const seg = (lk.getAttribute("point") || "").split(",");
+            const la = parseFloat(seg[0]), lo = parseFloat(seg[1]);
+            if (isFinite(la) && isFinite(lo)) linkPts.push([lo, la]);
+          });
+          if (linkPts.length >= 2) {
+            streetRouteCoords = linkPts; added++;
+          } else if (pt) {
+            const la = parseFloat(pt.getAttribute("lat")), lo = parseFloat(pt.getAttribute("lon"));
+            if (isFinite(la) && isFinite(lo)) {
+              if (tp.startsWith("a-h-")) avoidZones.push({ lat: la, lon: lo, r: 150 });
+              else customPins.push({ lat: la, lon: lo, note: callsign });
+              added++;
+            }
+          }
+        });
+        doc.querySelectorAll("Placemark").forEach(pm => {
+          const nm = pm.querySelector("name")?.textContent || "KML";
+          const ptCoord = pm.querySelector("Point coordinates")?.textContent?.trim();
+          if (ptCoord) {
+            const parts = ptCoord.split(",");
+            const lo = parseFloat(parts[0]), la = parseFloat(parts[1]);
+            if (isFinite(la) && isFinite(lo)) { customPins.push({ lat: la, lon: lo, note: nm }); added++; }
+          }
+          const lsCoord = pm.querySelector("LineString coordinates")?.textContent?.trim();
+          if (lsCoord) {
+            const pts = lsCoord.split(/\s+/).map(tok => { const p = tok.split(","); return [parseFloat(p[0]), parseFloat(p[1])]; }).filter(c => isFinite(c[0]) && isFinite(c[1]));
+            if (pts.length >= 2) { streetRouteCoords = pts; added++; }
+          }
+        });
+        doc.querySelectorAll("wpt, rtept").forEach(w => {
+          const la = parseFloat(w.getAttribute("lat")), lo = parseFloat(w.getAttribute("lon"));
+          const nm = w.querySelector("name")?.textContent || "GPX Pin";
+          if (!isNaN(la) && !isNaN(lo)) { customPins.push({ lat: la, lon: lo, note: nm }); added++; }
+        });
+        const trkPts = [];
+        doc.querySelectorAll("trkpt").forEach(tp => {
+          const la = parseFloat(tp.getAttribute("lat")), lo = parseFloat(tp.getAttribute("lon"));
+          if (!isNaN(la) && !isNaN(lo)) trkPts.push([lo, la]);
+        });
+        if (trkPts.length >= 2) {
+          streetRouteCoords = trkPts;
+          added++;
+        } else if (trkPts.length === 1) {
+          customPins.push({ lat: trkPts[0][1], lon: trkPts[0][0], note: "GPX Track" });
+          added++;
+        }
+      }
+      persistPins();
+      renderOverlays();
+      showMapToast(IS_EN ? `${added} map items imported.` : `${added} saha öğesi haritaya yüklendi.`);
+    } catch (err) {
+      showMapToast(IS_EN ? "Invalid GPX/KML/KMZ/CoT/GeoJSON file." : "Geçersiz GPX/KML/KMZ/CoT dosyası.", true);
+    }
+  });
+  document.getElementById("btnToggleSide").addEventListener("click", () => { document.getElementById("app").classList.toggle("collapsed"); setTimeout(() => { lfMap.invalidateSize(); if (mlReady && mlMap) mlMap.resize(); }, 80); });
+  document.getElementById("btnResetView").addEventListener("click", () => { manualLockedProv = false; selectProvince("", true, false); flyToPoint(39.0, 35.2, 6, true); });
+  document.getElementById("btnResetWorld").addEventListener("click", () => { manualLockedProv = false; selectProvince("", true, false); flyToPoint(25.0, 20.0, 2.2, true); });
+  document.getElementById("btn3D").addEventListener("click", () => {
+    is3D = !is3D; document.getElementById("btn3D").classList.toggle("active", is3D);
+    if (activeEngine !== "maplibre") return;
+    if (mlReady && mlMap) {
+      mlMap.easeTo({ pitch: is3D ? 48 : 0, bearing: is3D ? -12 : 0, zoom: is3D && mlMap.getZoom() < 14 ? 15.5 : mlMap.getZoom(), duration: 500 });
+      if (mlMap.getLayer("building-3d")) mlMap.setLayoutProperty("building-3d", "visibility", is3D ? "visible" : "none");
+    }
+  });
+
+  function applyStyleSafely() {
+    if (!mlMap) return;
+    mlMap.setStyle(buildMapLibreStyle(visualMode), { diff: false });
+  }
+
+  function syncAfterStyleLoad() {
+    if (!mlMap) return;
+    mlReady = true;
+    registerGoogleIcons(mlMap);
+    ensureMapLibreOverlays(true);
+    recomputePOIs();
+    renderOverlays();
+    if (mlMap.getLayer("building-3d")) {
+      mlMap.setLayoutProperty("building-3d", "visibility", is3D && visualMode !== "satellite" && visualMode !== "hybrid" ? "visible" : "none");
+    }
+    mlMap.resize();
+    if (typeof mlMap.triggerRepaint === "function") mlMap.triggerRepaint();
+  }
+
+  document.querySelectorAll("[data-style]").forEach(b => b.addEventListener("click", () => {
+    visualMode = b.dataset.style;
+    document.querySelectorAll("[data-style]").forEach(x => x.classList.toggle("active", x.dataset.style === visualMode));
+    if ((visualMode === "hybrid" || visualMode === "satellite") && !satSourceCfg) {
+      showMapToast(IS_EN ? "Satellite package (turkey_satellite.pmtiles) not installed — showing vector layer." : "Uydu paketi (turkey_satellite.pmtiles) henüz seçilmedi — vektör katmanı gösteriliyor.", true);
+    }
+    if (activeEngine === "maplibre" && mlMap) {
+      applyStyleSafely();
+    } else {
+      vectorLayer.redraw(); rebuildLabels();
+    }
+  }));
+
+  // ---- MapLibre Engine ----
+  function initOrUpdateMapLibre() {
+    const style = buildMapLibreStyle(visualMode);
+    if (!mlMap) {
+      const c = lfMap.getCenter();
+      mlMap = new maplibregl.Map({
+        container: "mlMap",
+        style,
+        center: [c.lng, c.lat],
+        zoom: Math.max(0, lfMap.getZoom() - 0.5),
+        maxZoom: 19.5,
+        pitch: is3D ? 48 : 0,
+        bearing: is3D ? -12 : 0
+      });
+      mlMap.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
+      mlMap.on("styleimagemissing", e => {
+        const id = e.id || "";
+        if (id.startsWith("cat-")) {
+          const cat = id.slice(4);
+          const info = CATS[cat];
+          if (info && !mlMap.hasImage(id)) mlMap.addImage(id, drawBadgeIcon(cat, info.color, cat), { pixelRatio: 2 });
+        }
+      });
+      mlMap.on("load", () => { syncAfterStyleLoad(); checkAutoProvince(); });
+      mlMap.on("style.load", () => { if (mlReady) syncAfterStyleLoad(); });
+      mlMap.on("error", () => { /* Ignore missing out-of-bounds sea tiles so rendering stays fluid */ });
+      mlMap.on("click", (ev) => {
+        const chits = mlMap.queryRenderedFeatures(ev.point, { layers: ["tr-pois-cluster"] });
+        if (chits && chits.length) {
+          mlMap.getSource("tr-pois").getClusterExpansionZoom(chits[0].properties.cluster_id).then(ez => {
+            mlMap.easeTo({ center: chits[0].geometry.coordinates, zoom: Math.min(18, ez + 0.5), duration: 350 });
+          }).catch(() => {});
+          return;
+        }
+        const hits = mlMap.queryRenderedFeatures(ev.point, { layers: ["tr-pois-sym"] });
+        if (hits && hits.length) {
+          const pr = hits[0].properties;
+          const la = Number(pr.lat), lo = Number(pr.lon);
+          new maplibregl.Popup().setLngLat(ev.lngLat)
+            .setHTML(`<b>${escHtml(pr.nm)}</b><br><span style="color:${pr.color}">●</span> ${escHtml(CATS[pr.cat]?.label || pr.cat)} ${pr.ilce ? "— " + escHtml(pr.ilce) : ""}<br><code>${la.toFixed(5)}, ${lo.toFixed(5)}</code><br><code>MGRS: ${toMGRS(la, lo)}</code><br><code>DMS: ${toDMS(la, lo)}</code>${pr.dist ? "<br>" + (IS_EN ? "Dist" : "Mesafe") + ": <b>" + pr.dist + " km</b>" : ""}${poiDeepLinks(pr.nm, la, lo)}`)
+            .addTo(mlMap);
+          targetPoint = { lat: la, lon: lo, nm: pr.nm, cat: pr.cat };
+          if (refPoint) selectTargetItem(targetPoint);
+          return;
+        }
+        const ph = mlMap.queryRenderedFeatures(ev.point, { layers: ["tr-prov-fill"] });
+        if (!currentProv && ph && ph.length && mlMap.getZoom() < 9.2) { selectProvince(ph[0].properties.slug, false, true); return; }
+        handleMapClick(ev.lngLat.lat, ev.lngLat.lng);
+      });
+      mlMap.on("mouseenter", "tr-pois-cluster", () => { mlMap.getCanvas().style.cursor = "pointer"; });
+      mlMap.on("mouseleave", "tr-pois-cluster", () => { mlMap.getCanvas().style.cursor = ""; });
+      mlMap.on("mouseenter", "tr-pois-sym", () => { mlMap.getCanvas().style.cursor = "pointer"; });
+      mlMap.on("mouseleave", "tr-pois-sym", () => { mlMap.getCanvas().style.cursor = ""; });
+      mlMap.on("mousemove", ev => { if (activeEngine === "maplibre") document.getElementById("coordsHUD").textContent = `${ev.lngLat.lat.toFixed(4)}, ${ev.lngLat.lng.toFixed(4)} | MGRS: ${toMGRS(ev.lngLat.lat, ev.lngLat.lng)} | Zoom: ${mlMap.getZoom().toFixed(1)}`; });
+      mlMap.on("moveend", () => { if (activeEngine === "maplibre") { checkAutoProvince(); updateHUD(); } });
+    } else {
+      const c = lfMap.getCenter();
+      mlMap.jumpTo({ center: [c.lng, c.lat], zoom: Math.max(0, lfMap.getZoom() - 0.5) });
+      applyStyleSafely();
+    }
+  }
+
+  function ensureMapLibreOverlays(fromStyleEvent = false) {
+    if (!mlMap) return;
+    if (!fromStyleEvent && !mlMap.isStyleLoaded()) return;
+    try { if (!mlMap.getStyle()) return; } catch { return; }
+    const isSat = visualMode === "hybrid" || visualMode === "satellite" || visualMode === "dark";
+
+    if (!mlMap.getSource("tr-dem-hs") && location.protocol !== "file:") {
+      const demTileTpl = location.protocol === "map:" ? "map://localhost/pm/dem/hillshade/{z}/{x}/{y}.png" : `${location.origin}/api/dem/hillshade/{z}/{x}/{y}.png`;
+      mlMap.addSource("tr-dem-hs", { type: "raster", tiles: [demTileTpl], tileSize: 256, minzoom: 6, maxzoom: 15 });
+      const beforeId = mlMap.getLayer("tr-prov-fill") ? "tr-prov-fill" : undefined;
+      mlMap.addLayer({ id: "tr-dem-hillshade", type: "raster", source: "tr-dem-hs", layout: { visibility: demHillshadeOn ? "visible" : "none" }, paint: { "raster-opacity": 0.78 } }, beforeId);
+    }
+    if (!mlMap.getSource("tr-prov")) {
+      const provFeats = (adm.provinces || []).map(p => ({
+        type: "Feature", properties: { name: p.n, slug: normSlug(p.n) },
+        geometry: { type: "MultiPolygon", coordinates: p.p.map(ring => [ring.map(pt => [pt[1], pt[0]])]) }
+      }));
+      mlMap.addSource("tr-prov", { type: "geojson", data: { type: "FeatureCollection", features: provFeats } });
+      mlMap.addLayer({ id: "tr-prov-fill", type: "fill", source: "tr-prov", paint: { "fill-color": "#1a73e8", "fill-opacity": 0.01 } });
+      mlMap.addLayer({ id: "tr-prov-line", type: "line", source: "tr-prov", paint: { "line-color": isSat ? "#38bdf8" : "#1a73e8", "line-width": 1.1, "line-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0.5, 11, 0.12] } });
+    }
+    if (!mlMap.getSource("tr-overlays")) {
+      mlMap.addSource("tr-overlays", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      mlMap.addLayer({ id: "tr-iso-fill", type: "fill", source: "tr-overlays", filter: ["==", ["get", "kind"], "iso"], paint: { "fill-color": ["coalesce", ["get", "color"], "#10b981"], "fill-opacity": 0.16 } });
+      mlMap.addLayer({ id: "tr-iso-line", type: "line", source: "tr-overlays", filter: ["==", ["get", "kind"], "iso"], paint: { "line-color": ["coalesce", ["get", "color"], "#10b981"], "line-width": 2 } });
+      mlMap.addLayer({ id: "tr-radar-line", type: "line", source: "tr-overlays", filter: ["==", ["get", "kind"], "radar"], paint: { "line-color": "#1a73e8", "line-width": 1.6, "line-dasharray": [3,3] } });
+      mlMap.addLayer({ id: "tr-route-line", type: "line", source: "tr-overlays", filter: ["in", ["get", "kind"], ["literal", ["route", "ruler"]]], paint: { "line-color": ["match", ["get", "kind"], "ruler", "#ec4899", "#f59e0b"], "line-width": 3, "line-dasharray": [4,3] } });
+      mlMap.addLayer({ id: "tr-street-route", type: "line", source: "tr-overlays", filter: ["==", ["get", "kind"], "street_route"], paint: { "line-color": "#10b981", "line-width": 5, "line-opacity": 0.92 } });
+      mlMap.addLayer({ id: "tr-ref-pt", type: "circle", source: "tr-overlays", filter: ["in", ["get", "kind"], ["literal", ["ref", "pin"]]], paint: { "circle-radius": 8, "circle-color": ["match", ["get", "kind"], "pin", "#f59e0b", "#1a73e8"], "circle-stroke-width": 2.5, "circle-stroke-color": "#fff" } });
+    }
+    if (!mlMap.getSource("tr-pois")) {
+      mlMap.addSource("tr-pois", { type: "geojson", data: { type: "FeatureCollection", features: [] }, cluster: true, clusterMaxZoom: 12, clusterRadius: 40 });
+      mlMap.addLayer({
+        id: "tr-pois-cluster", type: "circle", source: "tr-pois", filter: ["has", "point_count"],
+        paint: { "circle-color": ["step", ["get", "point_count"], "#1a73e8", 40, "#ea580c", 200, "#dc2626"], "circle-radius": ["step", ["get", "point_count"], 14, 40, 18, 200, 22], "circle-stroke-width": 2.2, "circle-stroke-color": "#fff" }
+      });
+      mlMap.addLayer({
+        id: "tr-pois-cluster-cnt", type: "symbol", source: "tr-pois", filter: ["has", "point_count"],
+        layout: { "text-field": "{point_count_abbreviated}", "text-font": ["Noto Sans Bold"], "text-size": 11 },
+        paint: { "text-color": "#fff" }
+      });
+      // Google-Maps Crisp Icon Badges + Colored Haloed Labels!
+      mlMap.addLayer({
+        id: "tr-pois-sym", type: "symbol", source: "tr-pois", filter: ["!", ["has", "point_count"]],
+        layout: {
+          "icon-image": ["concat", "cat-", ["get", "cat"]],
+          "icon-size": ["interpolate", ["linear"], ["zoom"], 10, 0.52, 14, 0.80, 17, 0.96],
+          "icon-allow-overlap": ["step", ["zoom"], false, 16, true],
+          "symbol-sort-key": ["get", "prio"],
+          "text-field": ["step", ["zoom"], "", 13, ["get", "nm"]],
+          "text-font": ["Noto Sans Bold"],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 13, 10.5, 16, 12],
+          "text-anchor": "left",
+          "text-offset": [1.0, 0],
+          "text-optional": true
+        },
+        paint: {
+          "text-color": isSat ? "#ffffff" : ["get", "textColor"],
+          "text-halo-color": isSat ? "#000000" : "#ffffff",
+          "text-halo-width": 2.0
+        }
+      });
+    }
+  }
+
+  function setEngine(eng, badgeText = null) {
+    if (eng === "maplibre" && !vecSourceCfg && !satSourceCfg && !worldSourceCfg && !emeaSourceCfg) {
+      document.getElementById("pmPickerModal").style.display = "block";
+      return;
+    }
+    document.getElementById("pmPickerModal").style.display = "none";
+    activeEngine = eng;
+    document.getElementById("btnEngineAtlas").classList.toggle("active", eng === "leaflet");
+    document.getElementById("btnEngineStreet").classList.toggle("active", eng === "maplibre");
+    const badge = document.getElementById("engineBadge");
+    if (eng === "maplibre") {
+      document.getElementById("lfMap").style.display = "none";
+      document.getElementById("mlMap").style.display = "block";
+      badge.textContent = badgeText || (satSourceCfg ? "Vektör + Uydu Hazır" : "Vektör (z0–19.5)");
+      badge.className = "status-pill ok";
+      document.getElementById("btnEngineStreet").classList.remove("warn-pulse");
+      document.getElementById("btnEngineStreet").classList.add("green");
+      initOrUpdateMapLibre();
+    } else {
+      ensureAtlasDetails(lfMap.getZoom() >= 8);
+      if (mlReady && mlMap) { const c = mlMap.getCenter(); lfMap.setView([c.lat, c.lng], Math.round(mlMap.getZoom() + 0.5), { animate: false }); }
+      document.getElementById("mlMap").style.display = "none";
+      document.getElementById("lfMap").style.display = "block";
+      lfMap.invalidateSize(); vectorLayer.redraw(); rebuildLabels(); drawLeafletVisiblePOIs();
+      badge.textContent = "Atlas Modu"; badge.className = "status-pill atlas";
+    }
+    updateHUD();
+  }
+
+  // ---- Auto-Detect Native Desktop / HTTP Range PMTiles / Kiwix ZIM / FileSource ----
+  async function autoConnectBackends() {
+    checkDemAvailability();
+    const compositeBadge = (fallback) => {
+      if (emeaSourceCfg && worldSourceCfg) return IS_EN ? "World + EMEA Street" : "Dünya + EMEA Sokak";
+      if (emeaSourceCfg) return IS_EN ? "EMEA + Turkey" : "EMEA + Türkiye";
+      if (worldSourceCfg) return IS_EN ? "World + Turkey" : "Dünya + Türkiye";
+      return fallback;
+    };
+    // 1) Zero-Server Native Rust App (map://localhost)
+    if (location.protocol === "map:") {
+      try {
+        const st = await fetch("map://localhost/pm/status.json").then(r => r.json());
+        if (st.vector) vecSourceCfg = { tiles: ["nativevec://pm/vector/{z}/{x}/{y}.pbf"] };
+        if (st.satellite) satSourceCfg = { tiles: ["nativeimg://pm/satellite/{z}/{x}/{y}.jpg"] };
+        if (st.world) worldSourceCfg = { tiles: ["nativevec://pm/world/{z}/{x}/{y}.pbf"] };
+        if (st.emea) emeaSourceCfg = { tiles: ["nativevec://pm/emea/{z}/{x}/{y}.pbf"] };
+        if (st.geonames) hasGeonames = true;
+        if (vecSourceCfg || satSourceCfg || worldSourceCfg || emeaSourceCfg) {
+          setEngine("maplibre", compositeBadge(st.satellite ? "Sunucusuz + Uydu" : "Sunucusuz Vektör"));
+          return;
+        }
+      } catch {}
+    }
+
+    // 2) Unified Hub Native PMTiles (/pm/* backed by Rust MokaCache) OR Local HTTP Range Server
+    if (location.protocol.startsWith("http")) {
+      if (location.pathname.startsWith("/harita")) {
+        try {
+          const st = await fetch("/pm/status.json").then(r => r.json());
+          if (st.vector) vecSourceCfg = { tiles: [`${location.origin}/pm/vector/{z}/{x}/{y}.pbf`] };
+          if (st.satellite) satSourceCfg = { tiles: [`${location.origin}/pm/satellite/{z}/{x}/{y}.jpg`] };
+          if (st.world) worldSourceCfg = { tiles: [`${location.origin}/pm/world/{z}/{x}/{y}.pbf`] };
+          if (st.emea) emeaSourceCfg = { tiles: [`${location.origin}/pm/emea/{z}/{x}/{y}.pbf`] };
+          if (st.geonames) hasGeonames = true;
+          if (vecSourceCfg || satSourceCfg || worldSourceCfg || emeaSourceCfg) {
+            setEngine("maplibre", compositeBadge(st.satellite ? "Google + Uydu Hazır" : "Google Vektör Hazır"));
+            return;
+          }
+        } catch {}
+      }
+      const prefix = location.pathname.includes("/02_HARITALAR_VE_POI/")
+        ? "/02_HARITALAR_VE_POI/Web_Harita/data/"
+        : (location.pathname.startsWith("/harita") ? "/harita/data/" : "/data/");
+      try {
+        const rv = await fetch(`${prefix}turkey_vector.pmtiles`, { headers: { Range: "bytes=0-1" } });
+        if (rv.status === 206) vecSourceCfg = { url: `pmtiles://${location.origin}${prefix}turkey_vector.pmtiles` };
+      } catch {}
+      try {
+        const rs = await fetch(`${prefix}turkey_satellite.pmtiles`, { headers: { Range: "bytes=0-1" } });
+        if (rs.status === 206) satSourceCfg = { url: `pmtiles://${location.origin}${prefix}turkey_satellite.pmtiles` };
+      } catch {}
+      try {
+        const rw = await fetch(`${prefix}world_cities_z0_z8.pmtiles`, { headers: { Range: "bytes=0-1" } });
+        if (rw.status === 206) worldSourceCfg = { url: `pmtiles://${location.origin}${prefix}world_cities_z0_z8.pmtiles` };
+      } catch {}
+      try {
+        const re = await fetch(`${prefix}emea_street_z0_z14.pmtiles`, { headers: { Range: "bytes=0-1" } });
+        if (re.status === 206) emeaSourceCfg = { url: `pmtiles://${location.origin}${prefix}emea_street_z0_z14.pmtiles` };
+      } catch {}
+      if (vecSourceCfg || satSourceCfg || worldSourceCfg || emeaSourceCfg) {
+        setEngine("maplibre", compositeBadge(satSourceCfg ? "Google + Uydu Hazır" : "Google Vektör Hazır"));
+        return;
+      }
+    }
+
+    // 3) Fallback check if Kiwix is running (use current origin on HTTP or localhost on file://)
+    const kiwixBase = location.protocol.startsWith("http") ? `${location.origin}/kiwix` : "http://127.0.0.1:8080";
+    try {
+      const k = await fetch(`${kiwixBase}/maps_en_turkey_2026-06/planet`);
+      if (k.ok) {
+        vecSourceCfg = { tiles: [`${kiwixBase}/maps_en_turkey_2026-06/tiles/{z}/{x}/{y}.pbf`] };
+        setEngine("maplibre", IS_EN ? "Kiwix Vector Ready" : "Kiwix Vektör Hazır");
+        return;
+      }
+    } catch {}
+
+    // 4) Cold file:// browser mode -> Show fast Atlas immediately + allow 1-click FileSource pick!
+    document.getElementById("engineBadge").textContent = "Atlas (Dosya Seçilebilir)";
+    ensureAtlasDetails(lfMap.getZoom() >= 8);
+  }
+
+  // Handle Zero-Server FileSource (.pmtiles selection from local USB on file://)
+  function handlePickedPmtiles(fileList) {
+    for (const f of fileList) {
+      const low = f.name.toLowerCase();
+      if (!low.endsWith(".pmtiles")) continue;
+      const pm = new pmtiles.PMTiles(new pmtiles.FileSource(f));
+      pmProto.add(pm);
+      const u = `pmtiles://${f.name}/{z}/{x}/{y}`;
+      if (low.includes("sat")) {
+        satSourceCfg = { tiles: [u] };
+      } else if (low.includes("world")) {
+        worldSourceCfg = { tiles: [u] };
+      } else if (low.includes("emea")) {
+        emeaSourceCfg = { tiles: [u] };
+      } else {
+        vecSourceCfg = { tiles: [u] };
+      }
+    }
+    if (vecSourceCfg || satSourceCfg || worldSourceCfg || emeaSourceCfg) {
+      setEngine("maplibre", satSourceCfg ? "Dosyadan + Uydu (0 Sunucu)" : "Dosyadan Vektör (0 Sunucu)");
+    }
+  }
+
+  document.getElementById("btnEngineAtlas").addEventListener("click", () => setEngine("leaflet"));
+  document.getElementById("btnEngineStreet").addEventListener("click", () => setEngine("maplibre"));
+  document.getElementById("btnCloseModal").addEventListener("click", () => { document.getElementById("pmPickerModal").style.display = "none"; });
+  document.getElementById("btnPickPmtiles").addEventListener("click", () => document.getElementById("pmFileInput").click());
+  document.getElementById("pmFileInput").addEventListener("change", e => handlePickedPmtiles(e.target.files));
+  document.getElementById("mapWrap").addEventListener("dragover", e => e.preventDefault());
+  document.getElementById("mapWrap").addEventListener("drop", e => { e.preventDefault(); if (e.dataTransfer?.files?.length) handlePickedPmtiles(e.dataTransfer.files); });
+  window.addEventListener("resize", () => {
+    try { if (lfMap) lfMap.invalidateSize(); } catch {}
+    try { if (mlReady && mlMap) mlMap.resize(); } catch {}
+  });
+
+  window.addEventListener("message", ev => {
+    if (!ev.data) return;
+    if (ev.data.type === "siginak_theme") {
+      applyHostTheme(ev.data.theme);
+    } else if (ev.data.type === "siginak_map_refresh") {
+      autoConnectBackends();
+    } else if (ev.data.type === "siginak_sync_pins" && Array.isArray(ev.data.pins)) {
+      customPins = ev.data.pins;
+      try { localStorage.setItem("siginak_custom_pins", JSON.stringify(customPins)); } catch {}
+      renderOverlays();
+    } else if (ev.data.type === "siginak_focus_pin" && isFinite(Number(ev.data.lat)) && isFinite(Number(ev.data.lon))) {
+      const la = Number(ev.data.lat), lo = Number(ev.data.lon);
+      const note = String(ev.data.note || (IS_EN ? "Shared Pin" : "Paylaşılan Pin"));
+      if (!customPins.some(p => Math.abs(p.lat - la) < 1e-5 && Math.abs(p.lon - lo) < 1e-5)) {
+        customPins.push({ lat: la, lon: lo, note });
+        try { localStorage.setItem("siginak_custom_pins", JSON.stringify(customPins)); } catch {}
+        renderOverlays();
+      }
+      flyToCoord(la, lo, 14);
+      targetPoint = { lat: la, lon: lo, nm: note, cat: "pin" };
+      if (refPoint) selectTargetItem(targetPoint);
+      showMapToast(`📍 ${note} (${la.toFixed(4)}, ${lo.toFixed(4)})`);
+    }
+  });
+
+  // ---- Boot ----
+  document.getElementById("btnEngineAtlas").classList.add("active");
+  rebuildLabels();
+  renderOverlays();
+  recomputePOIs();
+  autoConnectBackends();
+})();
+</script>
+</body>
+</html>

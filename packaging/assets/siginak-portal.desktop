@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=SIĞINAK PORTAL
+GenericName=Çevrimdışı Bilgi & Acil Harita Portalı
+Comment=Kiwix Ansiklopedi, 81 İl Vektör/Uydu Harita, Çift Yönlü Çeviri ve Yerel Yapay Zeka
+Exec=siginak-portal %U
+Icon=siginak-portal
+Terminal=false
+Categories=Education;Geography;
+StartupNotify=true
+StartupWMClass=siginak-portal
+Keywords=kiwix;wikipedia;map;offline;survival;ai;
+
