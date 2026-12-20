@@ -456,7 +456,7 @@ export function MedicalVaultSystem({
       const r = await fetch('/api/translate/translate-batch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: [title, body.slice(0, 900)], source: 'en', target: 'tr' }),
+        body: JSON.stringify({ items: [title, body.slice(0, 12000)], source: 'en', target: 'tr' }),
       });
       const j = await r.json();
       const trs = j.translatedItems || [];

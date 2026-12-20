@@ -197,19 +197,41 @@ def _normalize_pdf_lines(text: str) -> list[str]:
     return paragraphs
 
 
-def _split_chunk_safe(sent: str, limit: int = 260) -> list[str]:
+def _split_chunk_safe(sent: str, limit: int = 200) -> list[str]:
     if len(sent) <= limit:
         return [sent]
-    out, cur = [], ""
-    for w in sent.split():
-        if len(cur) + len(w) + 1 > limit and cur:
-            out.append(cur)
-            cur = w
-        else:
-            cur = f"{cur} {w}".strip()
-    if cur:
-        out.append(cur)
-    return out
+
+    def _pack_units(units: list[str], sep: str = " ") -> list[str]:
+        res, cur = [], ""
+        for u in units:
+            u = u.strip()
+            if not u:
+                continue
+            if len(u) > limit:
+                if cur:
+                    res.append(cur)
+                    cur = ""
+                if sep != " ":
+                    res.extend(_pack_words(u))
+                else:
+                    for i in range(0, len(u), limit):
+                        res.append(u[i : i + limit])
+            elif cur and len(cur) + len(sep) + len(u) > limit:
+                res.append(cur)
+                cur = u
+            else:
+                cur = f"{cur}{sep}{u}".strip() if cur else u
+        if cur:
+            res.append(cur)
+        return res
+
+    def _pack_words(txt: str) -> list[str]:
+        return _pack_units(txt.split(), " ")
+
+    clauses = re.split(r"(?<=[;:\u2014\u2013,])\s+", sent)
+    if len(clauses) > 1:
+        return _pack_units(clauses, " ")
+    return _pack_words(sent)
 
 
 def translate_direct(text: str, src: str, tgt: str) -> str:
@@ -226,7 +248,7 @@ def translate_direct(text: str, src: str, tgt: str) -> str:
     batch_positions = []  # (line_idx, sent_idx)
     line_slots = []
 
-    sent_split_re = re.compile(r"(?<!Dr)(?<!vs)(?<!vb)(?<!St)(?<!No)(?<!mg)(?<!ml)(?<=[.!?])\s+")
+    sent_split_re = re.compile(r"(?<!Dr)(?<!vs)(?<!vb)(?<!St)(?<!No)(?<!mg)(?<!ml)(?<!Fig)(?<!Eq)(?<=[.!?؟。…])\s+")
     for l_idx, ln in enumerate(lines):
         if not ln.strip():
             line_slots.append([])
@@ -246,7 +268,7 @@ def translate_direct(text: str, src: str, tgt: str) -> str:
         for start in range(0, len(batch_tokens), 24):
             chunk = batch_tokens[start : start + 24]
             pos_chunk = batch_positions[start : start + 24]
-            results = tr.translate_batch(chunk, beam_size=2, max_decoding_length=320)
+            results = tr.translate_batch(chunk, beam_size=2, max_decoding_length=512)
             for (li, si), res in zip(pos_chunk, results):
                 hyp = [tok for tok in (res.hypotheses[0] if res.hypotheses else []) if tok not in ("<s>", "</s>", "<pad>", "<unk>")]
                 decoded = sp_tgt.decode(hyp).strip() if hyp else ""
@@ -366,13 +388,13 @@ class TranslateHandler(http.server.BaseHTTPRequestHandler):
             except Exception as e:
                 self._send_json(400, {"error": str(e)})
         elif p == "/translate-batch":
-            items = (body.get("items") or [])[:400]
+            items = (body.get("items") or [])[:1200]
             src = (body.get("source") or "auto").lower()
             tgt = (body.get("target") or "tr").lower()
             out_items = []
             try:
                 for it in items:
-                    tr_txt, _, _ = translate_text(str(it)[:8000], src, tgt)
+                    tr_txt, _, _ = translate_text(str(it)[:32000], src, tgt)
                     out_items.append(tr_txt)
                 self._send_json(200, {"translatedItems": out_items})
             except Exception as e:
@@ -386,8 +408,8 @@ class TranslateHandler(http.server.BaseHTTPRequestHandler):
                 total_pages = 1
                 processed_pages = 1
                 truncated = False
-                max_pages = 50
-                max_chars = 65000
+                max_pages = max(1, min(400, int(body.get("max_pages") or 300)))
+                max_chars = max(1000, min(600000, int(body.get("max_chars") or 500000)))
                 if fname.lower().endswith(".pdf"):
                     import pymupdf as fitz
 
@@ -403,12 +425,19 @@ class TranslateHandler(http.server.BaseHTTPRequestHandler):
                 if len(txt) > max_chars:
                     truncated = True
                     txt = txt[:max_chars]
-                out, _, _ = translate_text(txt, src, tgt)
+                extract_only = bool(body.get("extract_only"))
+                if extract_only:
+                    out, r_src, r_tgt = "", (src if src != "auto" else "auto"), tgt
+                else:
+                    out, r_src, r_tgt = translate_text(txt, src, tgt)
                 self._send_json(
                     200,
                     {
                         "sourceText": txt,
                         "translatedText": out,
+                        "source": r_src,
+                        "target": r_tgt,
+                        "extractOnly": extract_only,
                         "truncated": truncated,
                         "totalPages": total_pages,
                         "processedPages": processed_pages,

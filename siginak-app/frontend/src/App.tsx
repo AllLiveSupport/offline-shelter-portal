@@ -59,11 +59,27 @@ export default function App() {
   const [kioskModalOpen, setKioskModalOpen] = useState(false);
   const [kioskPinInput, setKioskPinInput] = useState('');
   const [kioskErr, setKioskErr] = useState('');
-  const [splashOpen, setSplashOpen] = useState<boolean>(
-    () => localStorage.getItem('siginak_hide_splash') !== '1'
-  );
-  const [page, setPage] = useState<PageId>('dashboard');
-  const [visitedPages, setVisitedPages] = useState<Set<PageId>>(() => new Set(['dashboard']));
+  const [splashOpen, setSplashOpen] = useState<boolean>(() => {
+    const p = new URLSearchParams(window.location.search);
+    if (p.get('web') === '1') return false;
+    return localStorage.getItem('siginak_hide_splash') !== '1';
+  });
+  const VALID_PAGES: ReadonlySet<string> = new Set([
+    'dashboard', 'disaster_ops', 'setup', 'search_kiwix', 'map', 'ai_rag', 'pdf',
+    'translate', 'medical_vault', 'vault_explorer', 'ops_journal', 'it_tools', 'lan_mesh',
+    'android_settings', 'credits', 'kiosk_a11y', 'community_board', 'disk_clone',
+    'diag_report', 'smart_plan', 'map_journal', 'doc_studio', 'handsfree', 'family_card',
+    'pills_barcode', 'flora_fungi', 'morse_sos', 'sdr_aprs', 'rf_lab',
+  ]);
+  const [page, setPage] = useState<PageId>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const qPage = params.get('page');
+    if (qPage && VALID_PAGES.has(qPage)) return qPage as PageId;
+    const hMatch = window.location.hash.match(/page=([a-z0-9_]+)/i);
+    if (hMatch && VALID_PAGES.has(hMatch[1])) return hMatch[1] as PageId;
+    return 'dashboard';
+  });
+  const [visitedPages, setVisitedPages] = useState<Set<PageId>>(() => new Set([page]));
   const [searchTerm, setSearchTerm] = useState('');
   const [aiPrompt, setAiPrompt] = useState('');
   const [pdfTarget, setPdfTarget] = useState<{ file: string; page: number; nonce?: number } | null>(null);
@@ -228,7 +244,27 @@ export default function App() {
       next.add(page);
       return next;
     });
+    try {
+      const targetHash = `#page=${page}`;
+      if (window.location.hash !== targetHash) {
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${targetHash}`);
+      }
+    } catch { }
   }, [page]);
+
+  useEffect(() => {
+    const onHash = () => {
+      const m = window.location.hash.match(/page=([a-z0-9_]+)/i);
+      if (m && VALID_PAGES.has(m[1])) {
+        const target = m[1] as PageId;
+        if (!snap?.kiosk_enabled || (['search_kiwix', 'pdf', 'translate'] as PageId[]).includes(target)) {
+          setPage(target);
+        }
+      }
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, [snap?.kiosk_enabled]);
 
   const fetchLanInfo = async () => {
     try {

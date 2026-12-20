@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Activity, AlertTriangle, BookMarked, BookOpen, Bot, CheckCircle2, ClipboardList, Compass, Copy, Cpu, Download, Eye, FileCheck2, FileText,
-  FolderOpen, HardDrive, Home, KeyRound, Languages, Leaf, Lock, MapPin, Menu, Mic, Minus, Moon,
+  Activity, AlertTriangle, BookMarked, BookOpen, Bot, CheckCircle2, ClipboardList, Compass, Copy, Cpu, Download, ExternalLink, Eye, FileCheck2, FileText,
+  FolderOpen, Globe, HardDrive, Home, KeyRound, Languages, Leaf, Lock, MapPin, Menu, Mic, Minus, Moon,
   PanelLeftClose, PanelLeftOpen, Pill, Power, QrCode, Radio, RefreshCw, RotateCcw,
   Search, Settings, Shield, ShieldAlert, Square, Sun, Users, Wifi, Wrench, X
 } from 'lucide-react';
@@ -73,8 +73,35 @@ export function Shell({
   const [dismissedRoot, setDismissedRoot] = useState<string>('');
   const [repairStarting, setRepairStarting] = useState(false);
   const [repairedNotice, setRepairedNotice] = useState('');
+  const [webInfo, setWebInfo] = useState<{ localUrl: string; lanUrl?: string | null; copied?: boolean } | null>(null);
   const autoTriggeredRoots = useRef<Set<string>>(new Set());
+  const inDesktopWebView = typeof window !== 'undefined' && Boolean(window.ipc?.postMessage);
   const wasRepairBusyRef = useRef(false);
+
+  const openInBrowser = async () => {
+    const fallbackUrl = `${window.location.origin}/?web=1#page=${encodeURIComponent(active)}`;
+    if (!inDesktopWebView) {
+      const lanUrl = snap.lan_enabled && snap.lan_ip && snap.lan_ip !== '127.0.0.1'
+        ? `http://${snap.lan_ip}:${snap.http_port}/?web=1#page=${encodeURIComponent(active)}`
+        : null;
+      setWebInfo((prev) => (prev ? null : { localUrl: fallbackUrl, lanUrl }));
+      return;
+    }
+    try {
+      const r = await fetch('/api/system/open-browser', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: `/?web=1#page=${encodeURIComponent(active)}` }),
+      });
+      const j = await r.json().catch(() => null);
+      if (r.ok && j?.ok) {
+        setWebInfo({ localUrl: j.local_url || fallbackUrl, lanUrl: j.lan_url || null });
+        return;
+      }
+    } catch {}
+    try { window.open(fallbackUrl, '_blank', 'noopener'); } catch {}
+    setWebInfo({ localUrl: fallbackUrl, lanUrl: null });
+  };
 
   const missingRuntimeIds = snap.runtime?.missing_runtime_ids || [];
   const runtimeTrackSet = new Set([
@@ -279,7 +306,7 @@ export function Shell({
       {sidebarOpen && (
       <aside
         onMouseDown={(e) => {
-          if (isFrameless && e.button === 0 && (e.target as HTMLElement).closest('button,input,a') === null && e.clientY < 64) {
+          if (isFrameless && inDesktopWebView && e.button === 0 && (e.target as HTMLElement).closest('button,input,a') === null && e.clientY < 64) {
             sendWinCmd('drag');
           }
         }}
@@ -357,12 +384,12 @@ export function Shell({
       <div className="flex flex-1 flex-col min-w-0 pb-16 md:pb-0">
         <header
           onMouseDown={(e) => {
-            if (isFrameless && e.button === 0 && (e.target as HTMLElement).closest('button,input,select,a') === null) {
+            if (isFrameless && inDesktopWebView && e.button === 0 && (e.target as HTMLElement).closest('button,input,select,a') === null) {
               sendWinCmd('drag');
             }
           }}
           onDoubleClick={(e) => {
-            if (isFrameless && (e.target as HTMLElement).closest('button,input,select,a') === null) {
+            if (isFrameless && inDesktopWebView && (e.target as HTMLElement).closest('button,input,select,a') === null) {
               sendWinCmd('maximize');
             }
           }}
@@ -440,6 +467,23 @@ export function Shell({
             >
               {theme === 'light' ? <Moon className="h-3 w-3 text-[#38bdf8]" /> : <Sun className="h-3 w-3 text-[#f59e0b]" />}
               <span className="hidden xl:inline">{theme === 'light' ? (isEn ? 'Dark' : 'Koyu') : (isEn ? 'Light' : 'Beyaz')}</span>
+            </button>
+
+            <button
+              onClick={openInBrowser}
+              className={`inline-flex items-center gap-1 rounded border px-2 py-1 font-bold transition shrink-0 ${
+                inDesktopWebView
+                  ? 'border-[#38bdf8]/55 bg-[#38bdf8]/15 text-[#7bd0ff] hover:bg-[#38bdf8]/30'
+                  : 'border-[#10b981]/50 bg-[#10b981]/15 text-[#56e5a9] hover:bg-[#10b981]/25'
+              }`}
+              title={
+                inDesktopWebView
+                  ? (isEn ? 'Open Sığınak Portal directly in Chrome/Edge/Firefox (great for old PCs)' : "Tarayıcıda Aç (Chrome/Firefox/Edge — Eski sistemler için ideal)")
+                  : (isEn ? 'Running in Web Browser Mode — click to copy link or open new tab' : 'Web Tarayıcı Modunda Açık — bağlantıyı kopyalamak veya yeni sekmede açmak için tıklayın')
+              }
+            >
+              <Globe className="h-3 w-3" />
+              <span className="hidden sm:inline">{inDesktopWebView ? (isEn ? 'Open in Web' : "Web'de Aç") : (isEn ? 'Web Mode' : 'Web Modu')}</span>
             </button>
 
             {onOpenFirstRun && (
@@ -534,7 +578,7 @@ export function Shell({
             )}
           </div>
 
-          {isFrameless && (
+          {isFrameless && inDesktopWebView && (
             <div className="hidden md:flex shrink-0 items-center gap-0.5 border-l border-[#1e293b] pl-1.5">
               <button
                 onClick={() => sendWinCmd('minimize')}
@@ -563,6 +607,59 @@ export function Shell({
 
         <main className="flex-1 p-4 md:p-6 overflow-y-auto tactical-grid-bg">
           <div className={active === 'map' ? 'w-full' : 'mx-auto w-full max-w-[1440px]'}>
+          {webInfo && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#38bdf8]/55 bg-[#0f172a] px-3.5 py-2.5 text-xs shadow-lg">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <Globe className="h-4 w-4 text-[#38bdf8] shrink-0" />
+                <span className="font-bold text-[#f8fafc]">
+                  {inDesktopWebView
+                    ? (isEn ? 'Opened in System Browser:' : 'Web Tarayıcısında Açıldı:')
+                    : (isEn ? 'Web Access URLs:' : 'Web Erişim Adresi:')}
+                </span>
+                <a
+                  href={webInfo.localUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-mono text-[#7bd0ff] underline break-all"
+                >
+                  {webInfo.localUrl}
+                </a>
+                {webInfo.lanUrl && (
+                  <span className="font-mono text-[11px] text-[#56e5a9]">
+                    • LAN: {webInfo.lanUrl}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  onClick={() => {
+                    navigator.clipboard?.writeText(webInfo.localUrl).catch(() => {});
+                    setWebInfo({ ...webInfo, copied: true });
+                  }}
+                  className="rounded border border-[#334155] bg-[#1e293b] px-2.5 py-1 text-[11px] font-semibold text-[#e2e8f0] hover:border-[#38bdf8]"
+                >
+                  <Copy className="inline h-3 w-3 mr-1" />
+                  {webInfo.copied ? (isEn ? 'Copied ✓' : 'Kopyalandı ✓') : (isEn ? 'Copy' : 'Kopyala')}
+                </button>
+                <a
+                  href={webInfo.localUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded border border-[#38bdf8]/50 bg-[#38bdf8]/15 px-2.5 py-1 text-[11px] font-semibold text-[#7bd0ff] hover:bg-[#38bdf8]/25"
+                >
+                  <ExternalLink className="inline h-3 w-3 mr-1" />
+                  {isEn ? 'New Tab' : 'Yeni Sekme'}
+                </a>
+                <button
+                  onClick={() => setWebInfo(null)}
+                  className="rounded p-1 text-[#94a3b8] hover:text-white"
+                  title="Kapat"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
           {snap.usb_found && (missingRuntimeIds.length > 0 || repairBusy) && dismissedRoot !== snap.usb_root && (
             <div className="mb-4 rounded-xl border border-[#f59e0b]/60 bg-gradient-to-r from-[#f59e0b]/15 via-[#111827] to-[#38bdf8]/10 p-3.5 text-xs shadow-lg">
               <div className="flex flex-wrap items-start justify-between gap-3">

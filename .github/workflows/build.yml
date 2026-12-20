@@ -79,7 +79,7 @@ jobs:
         shell: bash
         run: |
           if [ "${{ matrix.os }}" = "windows-latest" ]; then
-            export RUSTFLAGS="-C target-feature=+crt-static -C control-flow-guard -C link-arg=/DEBUG:NONE -C link-arg=/GUARD:CF -C link-arg=/DYNAMICBASE -C link-arg=/HIGHENTROPYVA -C link-arg=/NXCOMPAT"
+            export RUSTFLAGS="-C target-feature=+crt-static -C link-arg=/DEBUG:NONE -C link-arg=/DYNAMICBASE -C link-arg=/HIGHENTROPYVA -C link-arg=/NXCOMPAT -C link-arg=/RELEASE"
           else
             export RUSTFLAGS="-C relro-level=full -C link-arg=-Wl,-z,relro,-z,now,-z,noexecstack"
           fi

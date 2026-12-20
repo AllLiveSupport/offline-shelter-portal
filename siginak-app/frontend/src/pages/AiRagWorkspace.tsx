@@ -1412,7 +1412,7 @@ export function AiRagWorkspace({
                   )}
                   <div className="flex gap-2">
                     <button
-                      onClick={() => translateSource(i, s.content.slice(0, 600))}
+                      onClick={() => translateSource(i, s.content)}
                       className="rounded border border-[#334155] px-2 py-1 text-[11px] text-[#cbd5e1] hover:border-[#f59e0b]"
                     >
                       <Languages className="inline h-3 w-3 mr-1" />{isEn ? 'Translate' : 'Türkçeye Çevir'}

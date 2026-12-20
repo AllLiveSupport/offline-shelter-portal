@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { PdfOcrControls } from '../components/PdfOcrControls';
 import { useLang } from '../i18n';
+import { translateTextChunked } from '../utils/chunkTranslate';
 import {
   BookOpen, Bot, ChevronLeft, ChevronRight, Copy, FileText, Languages,
   ListTree, Maximize2, Minimize2, Moon, PanelLeftClose, PanelLeftOpen,
-  PanelRightClose, PanelRightOpen, RotateCw, Search, Sun, ZoomIn, ZoomOut
+  PanelRightClose, PanelRightOpen, RotateCw, Search, Square, Sun, ZoomIn, ZoomOut
 } from 'lucide-react';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
@@ -53,7 +54,9 @@ export function PdfReaderPage({
   const [loadPct, setLoadPct] = useState(0);
   const [activeRawUrl, setActiveRawUrl] = useState('');
   const [trBusy, setTrBusy] = useState(false);
+  const [trProg, setTrProg] = useState('');
   const [trDir, setTrDir] = useState<'en_tr' | 'tr_en' | 'auto_tr'>('auto_tr');
+  const trAbortRef = useRef<AbortController | null>(null);
   const [copied, setCopied] = useState(false);
   const [leftTab, setLeftTab] = useState<'files' | 'outline'>('files');
   const [outline, setOutline] = useState<{ title: string; page: number; level: number }[]>([]);
@@ -296,31 +299,93 @@ export function PdfReaderPage({
     }
   };
 
-  const translatePage = async () => {
-    if (!pageText.trim()) return;
+  const translateTextList = async (pagesToTranslate: { num: number; text: string }[]) => {
+    const cleanPages = pagesToTranslate.filter((p) => p.text.trim().length > 0);
+    if (cleanPages.length === 0) return;
+    try { trAbortRef.current?.abort(); } catch {}
+    const ac = new AbortController();
+    trAbortRef.current = ac;
     setTrBusy(true);
+    setTrProg('');
     setTranslated(isEn ? 'Translating via Argos CTranslate2...' : 'Argos CTranslate2 çeviriyor...');
     const [srcL, tgtL] = trDir === 'en_tr' ? ['en', 'tr'] : trDir === 'tr_en' ? ['tr', 'en'] : ['auto', isEn ? 'en' : 'tr'];
     try {
-      const r = await fetch('/api/translate/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ q: pageText.slice(0, 3500), source: srcL, target: tgtL }),
-      });
-      const j = await r.json();
-      if (!r.ok || j.error) {
-        setTranslated(
-          isEn
-            ? `Translation error: ${j.error || 'Argos server not running yet. Check Setup / Missing Engines.'}`
-            : `Çeviri hatası: ${j.error || 'Argos servisi henüz başlatılmadı. Donanım / Ana Komuta panelinden servisi başlatın.'}`
-        );
-      } else {
-        setTranslated(j.translatedText || '');
+      const donePages: string[] = [];
+      for (let i = 0; i < cleanPages.length; i++) {
+        if (ac.signal.aborted) return;
+        const item = cleanPages[i];
+        const prefix = cleanPages.length > 1 ? `--- ${isEn ? 'Page' : 'Sayfa'} ${item.num} ---\n` : '';
+        const res = await translateTextChunked({
+          text: item.text,
+          source: srcL,
+          target: tgtL,
+          maxChunkChars: 2400,
+          signal: ac.signal,
+          onProgress: (p) => {
+            if (ac.signal.aborted) return;
+            const head = donePages.length > 0 ? `${donePages.join('\n\n')}\n\n` : '';
+            setTranslated(`${head}${prefix}${p.translatedSoFar}`);
+            const stepLbl = cleanPages.length > 1
+              ? `${isEn ? 'Page' : 'Sayfa'} ${i + 1}/${cleanPages.length}${p.totalChunks > 1 ? ` • ${p.doneChunks}/${p.totalChunks}` : ''}`
+              : (p.totalChunks > 1 ? `${p.doneChunks}/${p.totalChunks}` : '');
+            setTrProg(stepLbl);
+          },
+        });
+        donePages.push(`${prefix}${res.translatedText || ''}`);
+      }
+      if (!ac.signal.aborted) {
+        setTranslated(donePages.join('\n\n'));
       }
     } catch (e: any) {
-      setTranslated(`${isEn ? 'Connection error:' : 'Bağlantı hatası:'} ${String(e?.message || e)}`);
+      if (e?.name === 'AbortError') return;
+      const msg = String(e?.message || e || '');
+      if (msg.includes('HTTP') || msg.includes('paket') || msg.includes('Model')) {
+        setTranslated(
+          isEn
+            ? `Translation error: ${msg || 'Argos server not running yet. Check Setup / Missing Engines.'}`
+            : `Çeviri hatası: ${msg || 'Argos servisi henüz başlatılmadı. Donanım / Ana Komuta panelinden servisi başlatın.'}`
+        );
+      } else {
+        setTranslated(`${isEn ? 'Connection error:' : 'Bağlantı hatası:'} ${msg}`);
+      }
+    } finally {
+      if (trAbortRef.current === ac) trAbortRef.current = null;
+      if (!ac.signal.aborted) {
+        setTrBusy(false);
+        setTrProg('');
+      }
     }
-    setTrBusy(false);
+  };
+
+  const translatePage = async () => {
+    const selTxt = (window.getSelection()?.toString() || '').trim();
+    const targetTxt = selTxt.length >= 2 && textLayerRef.current && window.getSelection()?.anchorNode && textLayerRef.current.contains(window.getSelection()!.anchorNode)
+      ? selTxt
+      : pageText;
+    if (!targetTxt.trim()) return;
+    await translateTextList([{ num: pageNum, text: targetTxt }]);
+  };
+
+  const translateMultiPages = async (count = 5) => {
+    if (!pdfDoc) return;
+    const endPage = Math.min(numPages || pageNum, pageNum + count - 1);
+    const items: { num: number; text: string }[] = [];
+    for (let p = pageNum; p <= endPage; p++) {
+      try {
+        const pg = await pdfDoc.getPage(p);
+        const tc = await pg.getTextContent();
+        const txt = (tc.items || [])
+          .map((it: any) => `${it.str || ''}${it.hasEOL ? '\n' : ' '}`)
+          .join('')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim();
+        if (txt) items.push({ num: p, text: txt });
+      } catch {}
+    }
+    if (items.length === 0 && pageText.trim()) {
+      items.push({ num: pageNum, text: pageText });
+    }
+    await translateTextList(items);
   };
 
   const copyText = async () => {
@@ -651,8 +716,30 @@ export function PdfReaderPage({
               <option value="tr_en">TR → EN</option>
             </select>
             <button onClick={translatePage} disabled={trBusy} className="flex-1 rounded bg-[#f59e0b] py-2 text-xs font-bold text-[#0b1120] disabled:opacity-50">
-              <Languages className="inline h-3.5 w-3.5 mr-1" />{trBusy ? (isEn ? 'Translating...' : 'Çevriliyor...') : (isEn ? 'Translate' : 'Çevir')}
+              <Languages className="inline h-3.5 w-3.5 mr-1" />{trBusy ? (trProg ? `${trProg}...` : (isEn ? 'Translating...' : 'Çevriliyor...')) : (isEn ? 'Translate' : 'Sayfayı Çevir')}
             </button>
+            {pdfDoc && numPages > pageNum && !trBusy && (
+              <button
+                onClick={() => translateMultiPages(5)}
+                title={isEn ? 'Translate next 5 pages of this book' : 'Kitabın sonraki 5 sayfasını ardışık çevir'}
+                className="rounded border border-[#f59e0b]/45 bg-[#f59e0b]/10 px-2 py-2 text-[11px] font-bold text-[#ffc174] hover:bg-[#f59e0b]/20"
+              >
+                +5 {isEn ? 'pg' : 'syf'}
+              </button>
+            )}
+            {trBusy && (
+              <button
+                onClick={() => {
+                  try { trAbortRef.current?.abort(); } catch {}
+                  setTrBusy(false);
+                  setTrProg('');
+                }}
+                title={isEn ? 'Stop translation' : 'Çeviriyi durdur'}
+                className="rounded border border-[#ffdad6]/40 bg-[#93000a]/60 px-2.5 py-2 text-xs font-bold text-[#ffb4ab]"
+              >
+                <Square className="inline h-3.5 w-3.5" />
+              </button>
+            )}
             <button
               onClick={() => pageText && onAskAi(
                 isEn

@@ -194,6 +194,7 @@ fn requires_lan_pin(method: &Method, path: &str) -> bool {
         || (path.starts_with("/api/sync/") && path != "/api/sync/status")
         || path == "/api/system/eco"
         || path == "/api/system/self-test"
+        || path == "/api/system/open-browser"
     {
         return true;
     }
@@ -366,6 +367,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/sites/index", get(api_sites_index))
         .route("/api/fs/reveal", post(api_fs_reveal))
         .route("/api/window/:action", post(api_window_action))
+        .route("/api/system/open-browser", post(api_open_browser))
         .route("/api/system/eco", get(api_get_eco).post(api_set_eco))
         .route("/api/system/self-test", post(api_system_self_test))
         .route("/api/hotspot/status", get(api_hotspot_status))
@@ -546,15 +548,30 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .with_state(state)
 }
 
+fn mime_for_asset_path(path: &str) -> String {
+    let low = path.to_ascii_lowercase();
+    if low.ends_with(".wasm") {
+        "application/wasm".to_string()
+    } else if low.ends_with(".mjs") || low.ends_with(".js") {
+        "application/javascript; charset=utf-8".to_string()
+    } else if low.ends_with(".css") {
+        "text/css; charset=utf-8".to_string()
+    } else if low.ends_with(".svg") {
+        "image/svg+xml".to_string()
+    } else if low.ends_with(".json") {
+        "application/json; charset=utf-8".to_string()
+    } else if low.ends_with(".webmanifest") {
+        "application/manifest+json".to_string()
+    } else {
+        mime_guess::from_path(path).first_or_octet_stream().to_string()
+    }
+}
+
 async fn serve_spa(uri: axum::http::Uri) -> impl IntoResponse {
     let raw = uri.path().trim_start_matches('/');
     let path = if raw.is_empty() { "index.html" } else { raw };
     if let Some(f) = SpaAssets::get(path) {
-        let mime_str = if path.ends_with(".wasm") {
-            "application/wasm".to_string()
-        } else {
-            mime_guess::from_path(path).first_or_octet_stream().to_string()
-        };
+        let mime_str = mime_for_asset_path(path);
         let mut builder = Response::builder()
             .status(StatusCode::OK)
             .header(header::CONTENT_TYPE, mime_str);
@@ -1657,6 +1674,74 @@ async fn api_save_settings(State(st): State<Arc<AppState>>, Json(patch): Json<Pa
         spawn_kiwix_enrichment_if_needed(st.clone());
     }
     (StatusCode::OK, Json(serde_json::json!({"ok": true, "settings": updated})))
+}
+
+#[derive(Deserialize, Default)]
+struct OpenBrowserReq {
+    path: Option<String>,
+}
+
+fn sanitize_browser_open_path(raw: Option<&str>) -> String {
+    let s = raw.unwrap_or("/").trim();
+    if s.is_empty() || !s.starts_with('/') || s.starts_with("//") || s.len() > 256 {
+        return "/?web=1".into();
+    }
+    if s.contains('\r') || s.contains('\n') || s.contains('\\') {
+        return "/?web=1".into();
+    }
+    if s.contains("web=1") {
+        s.to_string()
+    } else if let Some((head, frag)) = s.split_once('#') {
+        let sep = if head.contains('?') { '&' } else { '?' };
+        format!("{head}{sep}web=1#{frag}")
+    } else {
+        let sep = if s.contains('?') { '&' } else { '?' };
+        format!("{s}{sep}web=1")
+    }
+}
+
+async fn api_open_browser(
+    State(st): State<Arc<AppState>>,
+    ci: Option<axum::Extension<ConnectInfo<SocketAddr>>>,
+    body: Option<Json<OpenBrowserReq>>,
+) -> impl IntoResponse {
+    let is_loopback = ci
+        .map(|axum::Extension(ConnectInfo(addr))| addr.ip().is_loopback())
+        .unwrap_or(false);
+    if !is_loopback {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "ok": false,
+                "error": "Tarayıcı açma komutu yalnızca ana bilgisayardan çağrılabilir."
+            })),
+        )
+            .into_response();
+    }
+    let clean_path = sanitize_browser_open_path(body.and_then(|Json(b)| b.path).as_deref());
+    let local_url = format!("http://127.0.0.1:{}{}", st.http_port, clean_path);
+    let lan_url = if st.lan_enabled.load(Ordering::Relaxed) && !st.lan_ip.is_empty() && st.lan_ip != "127.0.0.1" {
+        Some(format!("http://{}:{}{}", st.lan_ip, st.http_port, clean_path))
+    } else {
+        None
+    };
+    let should_spawn = !cfg!(test) && std::env::var_os("SIGINAK_NO_BROWSER_SPAWN").is_none();
+    if should_spawn {
+        let u_spawn = local_url.clone();
+        tokio::task::spawn_blocking(move || {
+            crate::open_url_in_system_browser(&u_spawn);
+        });
+    }
+    (
+        StatusCode::OK,
+        Json(serde_json::json!({
+            "ok": true,
+            "local_url": local_url,
+            "lan_url": lan_url,
+            "spawned": should_spawn
+        })),
+    )
+        .into_response()
 }
 
 async fn api_window_action(State(st): State<Arc<AppState>>, AxumPath(action): AxumPath<String>) -> impl IntoResponse {
@@ -4319,7 +4404,7 @@ fn serve_it_tools_asset(raw_rel: &str, headers: &HeaderMap) -> Response {
         return StatusCode::NOT_FOUND.into_response();
     };
 
-    let mime = mime_guess::from_path(&logical_path).first_or_octet_stream();
+    let mime_str = mime_for_asset_path(&logical_path);
     let cache_hdr = if logical_path.starts_with("assets/") {
         "public, max-age=31536000, immutable"
     } else {
@@ -4334,7 +4419,7 @@ fn serve_it_tools_asset(raw_rel: &str, headers: &HeaderMap) -> Response {
     if accepts_gzip {
         Response::builder()
             .status(StatusCode::OK)
-            .header(header::CONTENT_TYPE, mime.as_ref())
+            .header(header::CONTENT_TYPE, &mime_str)
             .header(header::CONTENT_ENCODING, "gzip")
             .header(header::VARY, "Accept-Encoding")
             .header(header::CACHE_CONTROL, cache_hdr)
@@ -4348,7 +4433,7 @@ fn serve_it_tools_asset(raw_rel: &str, headers: &HeaderMap) -> Response {
         }
         Response::builder()
             .status(StatusCode::OK)
-            .header(header::CONTENT_TYPE, mime.as_ref())
+            .header(header::CONTENT_TYPE, &mime_str)
             .header(header::VARY, "Accept-Encoding")
             .header(header::CACHE_CONTROL, cache_hdr)
             .body(Body::from(raw))
@@ -8593,7 +8678,14 @@ mod tests {
         assert!(!is_allowed_origin("https://evil.attacker.invalid", &st));
         assert!(requires_lan_pin(&Method::POST, "/api/usb/root"));
         assert!(requires_lan_pin(&Method::GET, "/api/vault/files"));
+        assert!(requires_lan_pin(&Method::POST, "/api/system/open-browser"));
         assert!(!requires_lan_pin(&Method::GET, "/api/search"));
+
+        assert_eq!(sanitize_browser_open_path(None), "/?web=1");
+        assert_eq!(sanitize_browser_open_path(Some("https://evil.com")), "/?web=1");
+        assert_eq!(sanitize_browser_open_path(Some("//evil.com")), "/?web=1");
+        assert_eq!(sanitize_browser_open_path(Some("/?web=1#page=map")), "/?web=1#page=map");
+        assert_eq!(sanitize_browser_open_path(Some("/#page=ai_rag")), "/?web=1#page=ai_rag");
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -8702,6 +8794,25 @@ mod tests {
                 .await
                 .unwrap();
             assert_eq!(r_ok.status(), 200);
+
+            // /api/system/open-browser allowed on loopback, forbidden from remote LAN client even with PIN
+            let r_web_lb: serde_json::Value = c.post(format!("{base_lb}/api/system/open-browser"))
+                .json(&serde_json::json!({"path": "/#page=map"}))
+                .send()
+                .await
+                .unwrap()
+                .json()
+                .await
+                .unwrap();
+            assert_eq!(r_web_lb["ok"], true);
+            assert!(r_web_lb["local_url"].as_str().unwrap().contains("?web=1#page=map"));
+            let r_web_lan = c.post(format!("{base_lan}/api/system/open-browser"))
+                .header("Authorization", format!("Bearer {tok}"))
+                .json(&serde_json::json!({"path": "/"}))
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(r_web_lan.status(), 403);
             assert!(root.join("09_OZEL_ARSIV/d1").is_dir());
 
             // SPA index & service worker enforce no-cache; /api/status succeeds concurrently
@@ -10626,6 +10737,41 @@ mod tests {
             let roots_cat = crate::catalog::build_catalog_for_roots(&[wiped_usb.clone(), extra_root.clone()]);
             let p16 = crate::catalog::solve_preset_detailed(&roots_cat, "16g", "both");
             assert_eq!(p16.installed_mb, 0);
+        });
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn web_mode_asset_mimes_and_pdf_worker_headers() {
+        assert_eq!(mime_for_asset_path("pdf.worker.min.mjs"), "application/javascript; charset=utf-8");
+        assert_eq!(mime_for_asset_path("assets/index.js"), "application/javascript; charset=utf-8");
+        assert_eq!(mime_for_asset_path("wasm/zxing_reader.wasm"), "application/wasm");
+        assert_eq!(mime_for_asset_path("assets/index.css"), "text/css; charset=utf-8");
+
+        let tmp = std::env::temp_dir().join(format!("sig_web_mime_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        rt.block_on(async {
+            let st = make_test_state(tmp.clone(), 0);
+            let app = build_router(st);
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let port = listener.local_addr().unwrap().port();
+            tokio::spawn(async move {
+                let _ = axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await;
+            });
+            let c = reqwest::Client::new();
+            let base = format!("http://127.0.0.1:{port}");
+
+            let w_resp = c.get(format!("{base}/pdf.worker.min.mjs")).send().await.unwrap();
+            assert_eq!(w_resp.status(), 200);
+            let w_ct = w_resp.headers().get(header::CONTENT_TYPE).unwrap().to_str().unwrap();
+            assert!(w_ct.contains("javascript"), "Expected JS MIME for .mjs worker, got {w_ct}");
+
+            let wasm_resp = c.get(format!("{base}/wasm/zxing_reader.wasm")).send().await.unwrap();
+            assert_eq!(wasm_resp.status(), 200);
+            assert_eq!(wasm_resp.headers().get(header::CONTENT_TYPE).unwrap().to_str().unwrap(), "application/wasm");
         });
         let _ = fs::remove_dir_all(&tmp);
     }

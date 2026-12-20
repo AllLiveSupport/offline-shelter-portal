@@ -3,6 +3,7 @@ import { ArrowLeftRight, BookMarked, Copy, Download, FileUp, Globe, Languages, S
 import { speakOfflineTts, stopAllOfflineTts } from '../components/OfflineTtsButton';
 import { useLang } from '../i18n';
 import type { SystemSnapshot } from '../types';
+import { translateTextChunked, uint8ToBase64 } from '../utils/chunkTranslate';
 
 interface LangInfo {
   code: string;
@@ -214,62 +215,106 @@ export function TranslationStudio({ usbRoot = '', snap }: { usbRoot?: string; sn
     setStat(isEn ? 'Translating...' : 'Çevriliyor...');
     const t0 = performance.now();
     try {
-      const r = await fetch('/api/translate/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await translateTextChunked({
+        text: textVal,
+        source: sL,
+        target: tL,
+        maxChunkChars: 2400,
         signal: ac.signal,
-        body: JSON.stringify({ q: textVal, source: sL, target: tL }),
+        onProgress: (p) => {
+          if (ac.signal.aborted) return;
+          setDst(p.translatedSoFar);
+          if (p.totalChunks > 1) {
+            const pct = Math.round((p.doneChunks / p.totalChunks) * 100);
+            setStat(
+              isEn
+                ? `Translating long text (${p.doneChunks}/${p.totalChunks} chunks • ${pct}%)...`
+                : `Uzun metin çevriliyor (${p.doneChunks}/${p.totalChunks} parça • %${pct})...`
+            );
+          }
+        },
       });
-      const j = await r.json();
       if (ac.signal.aborted) return;
-      if (j.error) { setStat(`${isEn ? 'Error' : 'Hata'}: ${j.error}`); return; }
-      setDst(j.translatedText || '');
+      setDst(res.translatedText || '');
+      const chunkNote = res.chunks > 1 ? ` • ${res.chunks} ${isEn ? 'chunks' : 'parça'}` : '';
       setStat(
         isEn
-          ? `Done (${String(j.source || '').toUpperCase()}→${String(j.target || '').toUpperCase()} • ${Math.round(performance.now() - t0)} ms)`
-          : `Tamamlandı (${String(j.source || '').toUpperCase()}→${String(j.target || '').toUpperCase()} • ${Math.round(performance.now() - t0)} ms)`
+          ? `Done (${res.sourceLang.toUpperCase()}→${res.targetLang.toUpperCase()}${chunkNote} • ${Math.round(performance.now() - t0)} ms)`
+          : `Tamamlandı (${res.sourceLang.toUpperCase()}→${res.targetLang.toUpperCase()}${chunkNote} • ${Math.round(performance.now() - t0)} ms)`
       );
     } catch (e: any) {
       if (e?.name !== 'AbortError') {
-        setStat(`${isEn ? 'Waiting for engine:' : 'Servis bekleniyor:'} ${String(e?.message || e)}`);
+        const msg = String(e?.message || e || '');
+        if (msg.includes('HTTP') || msg.includes('paket') || msg.includes('Model')) {
+          setStat(`${isEn ? 'Error' : 'Hata'}: ${msg}`);
+        } else {
+          setStat(`${isEn ? 'Waiting for engine:' : 'Servis bekleniyor:'} ${msg}`);
+        }
       }
     }
   };
 
   useEffect(() => {
     if (!live || !src.trim() || sub !== 'studio') return;
-    const t = setTimeout(() => runTranslate(src, srcLang, tgtLang), 420);
+    const delay = src.length > 8000 ? 900 : 420;
+    const t = setTimeout(() => runTranslate(src, srcLang, tgtLang), delay);
     return () => clearTimeout(t);
   }, [src, srcLang, tgtLang, live, sub]);
 
   const handleFile = async (f?: File) => {
     if (!f) return;
     setTruncWarn('');
-    setStat(isEn ? `Translating ${f.name}...` : `${f.name} çevriliyor...`);
+    setStat(isEn ? `Reading ${f.name}...` : `${f.name} okunuyor...`);
     try {
+      const low = f.name.toLowerCase();
+      if (low.endsWith('.txt') || low.endsWith('.md') || low.endsWith('.csv') || low.endsWith('.srt') || low.endsWith('.vtt')) {
+        const rawText = (await f.text()).trim();
+        if (!rawText) {
+          setStat(isEn ? 'Error: File has no readable text.' : 'Hata: Dosyada okunabilir metin yok.');
+          return;
+        }
+        setSrc(rawText);
+        await runTranslate(rawText, srcLang, tgtLang);
+        return;
+      }
+
       const buf = new Uint8Array(await f.arrayBuffer());
-      let bin = '';
-      for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
+      const contentB64 = uint8ToBase64(buf);
       const r = await fetch('/api/translate/translate-file', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filename: f.name, content_b64: btoa(bin), source: srcLang, target: tgtLang }),
+        body: JSON.stringify({
+          filename: f.name,
+          content_b64: contentB64,
+          source: srcLang,
+          target: tgtLang,
+          extract_only: true,
+          max_pages: 300,
+          max_chars: 500000,
+        }),
       });
       const j = await r.json();
       if (!r.ok || j.error) {
         setStat(`${isEn ? 'Error' : 'Hata'}: ${j.error || (isEn ? 'Translation service is not ready.' : 'Çeviri servisi hazır değil.')}`);
         return;
       }
-      setSrc(j.sourceText || '');
-      setDst(j.translatedText || '');
+      const extracted = String(j.sourceText || '');
+      setSrc(extracted);
       if (j.truncated) {
         setTruncWarn(
           isEn
-            ? `Notice: Large document partially translated (${j.processedPages || '?'}/${j.totalPages || '?'} pages processed).`
-            : `Bilgi: Büyük belge kısmen çevrildi (${j.processedPages || '?'}/${j.totalPages || '?'} sayfa işlendi).`
+            ? `Notice: Very large document trimmed to ceiling (${j.processedPages || '?'}/${j.totalPages || '?'} pages).`
+            : `Bilgi: Çok büyük kitap tavan sınıra kadar alındı (${j.processedPages || '?'}/${j.totalPages || '?'} sayfa).`
         );
       }
-      setStat(isEn ? `Document translated: ${f.name}` : `Belge çevrildi: ${f.name}`);
+      if (j.translatedText && !j.extractOnly) {
+        setDst(j.translatedText || '');
+        setStat(isEn ? `Document translated: ${f.name}` : `Belge çevrildi: ${f.name}`);
+      } else if (extracted.trim()) {
+        await runTranslate(extracted, srcLang, tgtLang);
+      } else {
+        setStat(isEn ? 'No readable text layer found in document (run OCR first).' : 'Belgede okunabilir metin katmanı bulunamadı (önce OCR çalıştırın).');
+      }
     } catch (e: any) {
       setStat(`${isEn ? 'Document error:' : 'Belge hatası:'} ${String(e?.message || e)}`);
     }

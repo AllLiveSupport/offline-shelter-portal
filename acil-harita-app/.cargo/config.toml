@@ -1,12 +1,11 @@
 [target.x86_64-pc-windows-msvc]
 rustflags = [
     "-C", "target-feature=+crt-static",
-    "-C", "control-flow-guard",
     "-C", "link-arg=/DEBUG:NONE",
-    "-C", "link-arg=/GUARD:CF",
     "-C", "link-arg=/DYNAMICBASE",
     "-C", "link-arg=/HIGHENTROPYVA",
     "-C", "link-arg=/NXCOMPAT",
+    "-C", "link-arg=/RELEASE",
 ]
 
 [target.x86_64-unknown-linux-gnu]

@@ -3,7 +3,8 @@
 use std::{
     collections::HashMap,
     env, fs,
-    io::Read,
+    io::{BufRead, BufReader, Read, Write},
+    net::TcpListener,
     path::{Component, Path, PathBuf},
     sync::{Arc, Mutex as StdMutex, OnceLock, RwLock},
 };
@@ -668,16 +669,240 @@ async fn open_pmtiles(path: &Path) -> Option<Arc<Reader>> {
     Some(Arc::new(reader))
 }
 
+fn append_map_boot_log(msg: &str) {
+    let base_dir = env::var_os("LOCALAPPDATA")
+        .or_else(|| env::var_os("XDG_DATA_HOME"))
+        .map(PathBuf::from)
+        .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+        .unwrap_or_else(env::temp_dir)
+        .join("SIGINAK_PORTAL");
+    let _ = fs::create_dir_all(&base_dir);
+    let log_path = base_dir.join("acil_harita_boot.log");
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    if let Ok(meta) = fs::metadata(&log_path) {
+        if meta.len() > 262_144 {
+            let _ = fs::write(&log_path, b"");
+        }
+    }
+    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(&log_path) {
+        let _ = writeln!(f, "[{ts}] {msg}");
+    }
+}
+
+#[cfg(target_os = "windows")]
+mod win_ui {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn MessageBoxW(hwnd: *mut core::ffi::c_void, text: *const u16, caption: *const u16, utype: u32) -> i32;
+    }
+
+    #[link(name = "shell32")]
+    extern "system" {
+        fn ShellExecuteW(
+            hwnd: *mut core::ffi::c_void,
+            op: *const u16,
+            file: *const u16,
+            params: *const u16,
+            dir: *const u16,
+            show: i32,
+        ) -> isize;
+    }
+
+    pub const MB_OK: u32 = 0x0000_0000;
+    pub const MB_ICONERROR: u32 = 0x0000_0010;
+    pub const MB_ICONWARNING: u32 = 0x0000_0030;
+
+    fn to_wide(s: &str) -> Vec<u16> {
+        let mut v: Vec<u16> = OsStr::new(s).encode_wide().collect();
+        v.push(0);
+        v
+    }
+
+    pub fn msg_box(title: &str, body: &str, flags: u32) {
+        let t = to_wide(title);
+        let b = to_wide(body);
+        unsafe {
+            MessageBoxW(core::ptr::null_mut(), b.as_ptr(), t.as_ptr(), flags);
+        }
+    }
+
+    pub fn open_browser(url: &str) {
+        let op = to_wide("open");
+        let u = to_wide(url);
+        let r = unsafe { ShellExecuteW(core::ptr::null_mut(), op.as_ptr(), u.as_ptr(), core::ptr::null(), core::ptr::null(), 1) };
+        if r <= 32 {
+            if std::process::Command::new("cmd").args(["/C", "start", "", url]).spawn().is_err() {
+                let _ = std::process::Command::new("explorer.exe").arg(url).spawn();
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn install_windows_crash_hook() {
+    std::panic::set_hook(Box::new(|info| {
+        let loc = info
+            .location()
+            .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
+            .unwrap_or_else(|| "bilinmeyen konum".into());
+        let payload = if let Some(s) = info.payload().downcast_ref::<&str>() {
+            (*s).to_string()
+        } else if let Some(s) = info.payload().downcast_ref::<String>() {
+            s.clone()
+        } else {
+            "Beklenmeyen hata".into()
+        };
+        let msg = format!("PANIC at {loc}: {payload}");
+        append_map_boot_log(&msg);
+        win_ui::msg_box(
+            "Acil Harita — Başlatma Hatası",
+            &format!("Acil Harita beklenmeyen bir hatayla karşılaştı:\n\n{payload}\n({loc})"),
+            win_ui::MB_OK | win_ui::MB_ICONERROR,
+        );
+    }));
+}
+
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+fn map_http_path_to_custom_uri(raw_target: &str) -> String {
+    let (path, query) = match raw_target.split_once('?') {
+        Some((p, q)) => (p, Some(q)),
+        None => (raw_target, None),
+    };
+    let rewritten = match path {
+        "/" | "" | "/harita" | "/harita/" => "/ACIL_HARITA_TR.html".to_string(),
+        p if p.starts_with("/api/dem/") => format!("/pm/dem/{}", &p["/api/dem/".len()..]),
+        "/api/isochrone" => "/pm/isochrone".to_string(),
+        "/api/route" => "/pm/route".to_string(),
+        p if p.starts_with("/api/map/places/") => format!("/pm/places/{}", &p["/api/map/places/".len()..]),
+        p => p.to_string(),
+    };
+    match query {
+        Some(q) => format!("map://localhost{rewritten}?{q}"),
+        None => format!("map://localhost{rewritten}"),
+    }
+}
+
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+fn spawn_http_fallback_server(state: Arc<AppState>, rt: Arc<tokio::runtime::Runtime>) -> Result<u16, String> {
+    let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    std::thread::spawn(move || {
+        for stream_res in listener.incoming() {
+            let Ok(mut stream) = stream_res else { break };
+            let st = state.clone();
+            let rt_c = rt.clone();
+            std::thread::spawn(move || {
+                let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
+                let mut reader = BufReader::new(&stream);
+                let mut first_line = String::new();
+                if reader.read_line(&mut first_line).is_err() || first_line.is_empty() {
+                    return;
+                }
+                loop {
+                    let mut h = String::new();
+                    if reader.read_line(&mut h).is_err() || h == "\r\n" || h == "\n" || h.is_empty() {
+                        break;
+                    }
+                }
+                let mut parts = first_line.split_whitespace();
+                let method = parts.next().unwrap_or("GET");
+                let target = parts.next().unwrap_or("/");
+                if method != "GET" && method != "HEAD" {
+                    let _ = stream.write_all(b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    return;
+                }
+                let uri = map_http_path_to_custom_uri(target);
+                let Ok(req) = Request::builder().uri(&uri).body(Vec::new()) else {
+                    let _ = stream.write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    return;
+                };
+                let resp = rt_c.block_on(handle_request(st, req));
+                let status = resp.status().as_u16();
+                let reason = resp.status().canonical_reason().unwrap_or("OK");
+                let mime = resp
+                    .headers()
+                    .get(CONTENT_TYPE)
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("application/octet-stream");
+                let body = resp.body();
+                let hdr = format!(
+                    "HTTP/1.1 {status} {reason}\r\nContent-Type: {mime}\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = stream.write_all(hdr.as_bytes());
+                if method != "HEAD" {
+                    let _ = stream.write_all(body);
+                }
+            });
+        }
+    });
+    Ok(port)
+}
+
+fn open_system_browser(url: &str) {
+    #[cfg(target_os = "windows")]
+    {
+        win_ui::open_browser(url);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use std::process::Stdio;
+        let _ = std::process::Command::new("open")
+            .arg(url)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        use std::process::Stdio;
+        for bin in ["xdg-open", "sensible-browser", "x-www-browser", "firefox", "chromium", "google-chrome"] {
+            if std::process::Command::new(bin)
+                .arg(url)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .is_ok()
+            {
+                break;
+            }
+        }
+    }
+}
+
 fn main() -> wry::Result<()> {
+    #[cfg(target_os = "windows")]
+    install_windows_crash_hook();
+    let web_mode = env::args().any(|a| a == "--web" || a == "--browser")
+        || env::var_os("ACIL_HARITA_WEB_MODE").is_some();
+    append_map_boot_log(&format!("acil-harita boot start (web_mode={web_mode})"));
+
     let rt = Arc::new(
-        tokio::runtime::Builder::new_multi_thread()
+        match tokio::runtime::Builder::new_multi_thread()
             .worker_threads(4)
             .enable_all()
             .build()
-            .expect("tokio runtime"),
+        {
+            Ok(r) => r,
+            Err(e) => {
+                append_map_boot_log(&format!("tokio runtime error: {e}"));
+                #[cfg(target_os = "windows")]
+                win_ui::msg_box("Acil Harita — Hata", &format!("Çalışma zamanı başlatılamadı: {e}"), win_ui::MB_OK | win_ui::MB_ICONERROR);
+                return Ok(());
+            }
+        },
     );
 
     let web_root = find_web_root();
+    append_map_boot_log(&format!("web_root={web_root:?}"));
     let (vector, satellite, world, emea) = if let Some(ref wr) = web_root {
         let data_dir = wr.join("data");
         rt.block_on(async {
@@ -707,77 +932,180 @@ fn main() -> wry::Result<()> {
     });
 
     let event_loop = EventLoop::new();
-    let window = WindowBuilder::new()
+    if web_mode {
+        match spawn_http_fallback_server(state.clone(), rt.clone()) {
+            Ok(port) => {
+                let url = format!("http://127.0.0.1:{port}/harita");
+                append_map_boot_log(&format!("--web browser mode ready: {url}"));
+                if env::var_os("SIGINAK_NO_BROWSER_SPAWN").is_none() {
+                    open_system_browser(&url);
+                }
+                if let Ok(win) = WindowBuilder::new()
+                    .with_title(&format!("Acil Harita — Web Tarayıcı Modu ({url}) — Çıkış için kapatın"))
+                    .with_inner_size(tao::dpi::LogicalSize::new(560.0, 120.0))
+                    .with_theme(Some(tao::window::Theme::Dark))
+                    .build(&event_loop)
+                {
+                    let _keep_rt = rt.clone();
+                    let _keep_st = state.clone();
+                    event_loop.run(move |event, _, control_flow| {
+                        *control_flow = ControlFlow::Wait;
+                        if matches!(event, Event::WindowEvent { event: WindowEvent::CloseRequested, .. }) {
+                            win.set_visible(false);
+                            *control_flow = ControlFlow::Exit;
+                        }
+                    });
+                }
+                return Ok(());
+            }
+            Err(e) => {
+                append_map_boot_log(&format!("--web HTTP server failed: {e}"));
+            }
+        }
+    }
+    let window = match WindowBuilder::new()
         .with_title("Türkiye Çevrimdışı Acil Durum Haritası (Sunucusuz)")
         .with_inner_size(tao::dpi::LogicalSize::new(1440.0, 900.0))
         .with_theme(Some(tao::window::Theme::Dark))
         .build(&event_loop)
-        .expect("window");
+    {
+        Ok(w) => w,
+        Err(e) => {
+            append_map_boot_log(&format!("window error: {e}"));
+            #[cfg(target_os = "windows")]
+            {
+                if let Ok(port) = spawn_http_fallback_server(state.clone(), rt.clone()) {
+                    let url = format!("http://127.0.0.1:{port}/harita");
+                    win_ui::open_browser(&url);
+                    win_ui::msg_box(
+                        "Acil Harita — Tarayıcı Modu",
+                        &format!("Pencere açılamadı ({e}).\n\nHarita tarayıcınızda açıldı:\n{url}\n\nTarayıcıda haritayı kapatana kadar bu uyarıyı açık tutun."),
+                        win_ui::MB_OK | win_ui::MB_ICONWARNING,
+                    );
+                } else {
+                    win_ui::msg_box("Acil Harita — Hata", &format!("Pencere oluşturulamadı: {e}"), win_ui::MB_OK | win_ui::MB_ICONERROR);
+                }
+            }
+            return Ok(());
+        }
+    };
 
-    let st_clone = state.clone();
-    let rt_clone = rt.clone();
     if env::var_os("ACIL_HARITA_DEBUG").is_some() {
         eprintln!("BOOT vector={} sat={}", state.vector.is_some(), state.satellite.is_some());
     }
-    let mut web_ctx = {
-        let base_dir = env::var_os("LOCALAPPDATA")
-            .or_else(|| env::var_os("XDG_DATA_HOME"))
-            .map(PathBuf::from)
-            .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
-            .unwrap_or_else(env::temp_dir)
-            .join("SIGINAK_PORTAL")
-            .join("WebView_Map");
-        let _ = std::fs::create_dir_all(&base_dir);
-        wry::WebContext::new(Some(base_dir))
-    };
-    let builder = WebViewBuilder::new_with_web_context(&mut web_ctx)
-        .with_background_color((8, 14, 29, 255))
-        .with_download_started_handler(|uri, dst| {
-            let existing_name = dst
-                .file_name()
-                .and_then(|s| s.to_str())
-                .map(str::trim)
-                .filter(|s| !s.is_empty() && !s.contains(".."))
-                .map(|s| s.to_string());
-            let fallback = uri
-                .split(['?', '#'])
-                .next()
-                .and_then(|s| s.rsplit('/').next())
-                .filter(|s| !s.is_empty() && !s.contains("..") && !uri.starts_with("blob:"))
-                .unwrap_or("siginak_saha_pinleri.gpx")
-                .to_string();
-            let fname = existing_name.unwrap_or(fallback);
-            if dst.as_os_str().is_empty() || dst.is_relative() {
-                let dl_dir = env::var_os("USERPROFILE")
-                    .or_else(|| env::var_os("HOME"))
-                    .map(|h| PathBuf::from(h).join("Downloads"))
-                    .unwrap_or_else(env::temp_dir);
-                let _ = fs::create_dir_all(&dl_dir);
-                *dst = dl_dir.join(fname);
-            } else if let Some(p) = dst.parent() {
-                let _ = fs::create_dir_all(p);
-            }
-            true
-        })
-        .with_asynchronous_custom_protocol("map".into(), move |_id, req, responder| {
-            let st = st_clone.clone();
-            rt_clone.spawn(async move {
-                let resp = handle_request(st, req).await;
-                responder.respond(resp);
-            });
-        })
-        .with_url("map://localhost/ACIL_HARITA_TR.html");
 
-    #[cfg(any(target_os = "windows", target_os = "macos"))]
-    let _webview = builder.build(&window)?;
-    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-    let _webview = {
-        let vbox = window.default_vbox().expect("gtk vbox");
-        builder.build_gtk(vbox)?
+    let build_map_wv = |base_dir: PathBuf| -> wry::Result<(wry::WebContext, wry::WebView)> {
+        let _ = fs::create_dir_all(&base_dir);
+        let mut web_ctx = wry::WebContext::new(Some(base_dir));
+        let st_clone = state.clone();
+        let rt_clone = rt.clone();
+        let builder = WebViewBuilder::new_with_web_context(&mut web_ctx)
+            .with_background_color((8, 14, 29, 255))
+            .with_download_started_handler(|uri, dst| {
+                let existing_name = dst
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty() && !s.contains(".."))
+                    .map(|s| s.to_string());
+                let fallback = uri
+                    .split(['?', '#'])
+                    .next()
+                    .and_then(|s| s.rsplit('/').next())
+                    .filter(|s| !s.is_empty() && !s.contains("..") && !uri.starts_with("blob:"))
+                    .unwrap_or("siginak_saha_pinleri.gpx")
+                    .to_string();
+                let fname = existing_name.unwrap_or(fallback);
+                if dst.as_os_str().is_empty() || dst.is_relative() {
+                    let dl_dir = env::var_os("USERPROFILE")
+                        .or_else(|| env::var_os("HOME"))
+                        .map(|h| PathBuf::from(h).join("Downloads"))
+                        .unwrap_or_else(env::temp_dir);
+                    let _ = fs::create_dir_all(&dl_dir);
+                    *dst = dl_dir.join(fname);
+                } else if let Some(p) = dst.parent() {
+                    let _ = fs::create_dir_all(p);
+                }
+                true
+            })
+            .with_asynchronous_custom_protocol("map".into(), move |_id, req, responder| {
+                let st = st_clone.clone();
+                rt_clone.spawn(async move {
+                    let resp = handle_request(st, req).await;
+                    responder.respond(resp);
+                });
+            })
+            .with_url("map://localhost/ACIL_HARITA_TR.html");
+
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
+        let wv = builder.build(&window)?;
+        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+        let wv = {
+            let vbox = window.default_vbox().expect("gtk vbox");
+            builder.build_gtk(vbox)?
+        };
+        Ok((web_ctx, wv))
     };
+
+    let primary_wv_dir = env::var_os("LOCALAPPDATA")
+        .or_else(|| env::var_os("XDG_DATA_HOME"))
+        .map(PathBuf::from)
+        .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+        .unwrap_or_else(env::temp_dir)
+        .join("SIGINAK_PORTAL")
+        .join("WebView_Map");
+
+    #[cfg(target_os = "windows")]
+    let _webview_hold: Option<(wry::WebContext, wry::WebView)> = match build_map_wv(primary_wv_dir) {
+        Ok(res) => {
+            append_map_boot_log("WebView2 map initialized cleanly");
+            Some(res)
+        }
+        Err(first_err) => {
+            append_map_boot_log(&format!("WebView2 map primary failed: {first_err}"));
+            let s = format!("{first_err}");
+            let missing = s.contains("0x80070002") || s.to_ascii_lowercase().contains("not found");
+            let retry_res = if !missing {
+                build_map_wv(env::temp_dir().join(format!("SIGINAK_MAP_WV2_{}", std::process::id())))
+            } else {
+                Err(first_err)
+            };
+            match retry_res {
+                Ok(res) => Some(res),
+                Err(e) => {
+                    append_map_boot_log(&format!("WebView2 map unavailable, launching HTTP browser fallback: {e}"));
+                    match spawn_http_fallback_server(state.clone(), rt.clone()) {
+                        Ok(port) => {
+                            let url = format!("http://127.0.0.1:{port}/harita");
+                            win_ui::open_browser(&url);
+                            window.set_inner_size(tao::dpi::LogicalSize::new(560.0, 140.0));
+                            window.set_title(&format!("Acil Harita — Tarayıcı Modu ({url}) — Çıkış için kapatın"));
+                            win_ui::msg_box(
+                                "Acil Harita — Tarayıcı Modu",
+                                &format!("Microsoft Edge WebView2 başlatılamadı ({e}).\n\nÇevrimdışı Türkiye Haritası tarayıcınızda açıldı:\n{url}\n\nİşiniz bitince arka plandaki bu küçük 'Acil Harita' penceresini kapatın."),
+                                win_ui::MB_OK | win_ui::MB_ICONWARNING,
+                            );
+                        }
+                        Err(se) => {
+                            win_ui::msg_box(
+                                "Acil Harita — Hata",
+                                &format!("WebView2 başlatılamadı ({e}) ve yedek sunucu açılamadı ({se})."),
+                                win_ui::MB_OK | win_ui::MB_ICONERROR,
+                            );
+                            return Ok(());
+                        }
+                    }
+                    None
+                }
+            }
+        }
+    };
+    #[cfg(not(target_os = "windows"))]
+    let _webview_hold: Option<(wry::WebContext, wry::WebView)> = Some(build_map_wv(primary_wv_dir)?);
 
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
+        let _keep = &_webview_hold;
         if let Event::WindowEvent { event: WindowEvent::CloseRequested, .. } = event {
             *control_flow = ControlFlow::Exit;
         }
@@ -793,6 +1121,9 @@ mod tests {
 
     #[test]
     fn sanitize_and_zxy_parsers_block_traversal() {
+        assert_eq!(super::map_http_path_to_custom_uri("/harita"), "map://localhost/ACIL_HARITA_TR.html");
+        assert_eq!(super::map_http_path_to_custom_uri("/api/dem/point?lat=39&lon=32"), "map://localhost/pm/dem/point?lat=39&lon=32");
+        assert_eq!(super::map_http_path_to_custom_uri("/api/map/places/search?q=Van"), "map://localhost/pm/places/search?q=Van");
         assert_eq!(sanitize_map_rel("poi_data/ADANA.js"), Some(PathBuf::from("poi_data/ADANA.js")));
         assert_eq!(sanitize_map_rel("poi_data\\ADANA.js"), Some(PathBuf::from("poi_data/ADANA.js")));
         assert_eq!(sanitize_map_rel("../etc/passwd"), None);

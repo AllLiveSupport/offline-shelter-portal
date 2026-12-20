@@ -345,9 +345,9 @@ export function UniversalSearchKiwix({
         const txt = (h.innerText || h.textContent || '').trim();
         if (txt.length > 4 && !txt.includes('.mw-parser-output')) {
           seenEls.add(h);
-          matched.push({ el: h, text: txt.slice(0, 1800) });
+          matched.push({ el: h, text: txt.slice(0, 24000) });
         }
-        if (matched.length >= 400) break;
+        if (matched.length >= 2000) break;
       }
       if (!matched.length) {
         setTrErr(isEn ? 'No translatable article paragraphs found on this page. Open an article first.' : 'Bu sayfada çevrilecek makale paragrafı bulunamadı. Önce bir makaleye girin.');

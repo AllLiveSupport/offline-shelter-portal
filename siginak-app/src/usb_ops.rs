@@ -971,6 +971,7 @@ pub fn generate_diagnostics_report(
         ("launcher_windows", "Windows Taşınabilir Başlatıcı (SIGINAK_WINDOWS.exe)", "SIGINAK_WINDOWS.exe", b"MZ".as_slice()),
         ("launcher_map_linux", "Linux Acil Harita (ACIL_HARITA_LINUX_PORTABLE)", "ACIL_HARITA_LINUX_PORTABLE", b"\x7fELF".as_slice()),
         ("launcher_map_windows", "Windows Acil Harita (ACIL_HARITA_WINDOWS.exe)", "ACIL_HARITA_WINDOWS.exe", b"MZ".as_slice()),
+        ("launcher_windows_setup", "Windows Kurulum Sihirbazı (SIGINAK_WINDOWS_KURULUM.exe)", "SIGINAK_WINDOWS_KURULUM.exe", b"MZ".as_slice()),
     ] {
         let lp = usb_root.join(rel);
         if lp.is_file() {

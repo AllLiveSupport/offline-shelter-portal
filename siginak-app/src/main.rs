@@ -207,18 +207,230 @@ fn percent_decode_str(s: &str) -> String {
     String::from_utf8_lossy(&bytes).to_string()
 }
 
+fn append_boot_log(msg: &str) {
+    use std::io::Write;
+    let log_dir = app_config_dir();
+    let _ = std::fs::create_dir_all(&log_dir);
+    let log_path = log_dir.join("boot.log");
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    if let Ok(meta) = std::fs::metadata(&log_path) {
+        if meta.len() > 262_144 {
+            let _ = std::fs::write(&log_path, b"");
+        }
+    }
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&log_path) {
+        let _ = writeln!(f, "[{ts}] {msg}");
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn win_message_box(title: &str, body: &str, flags: u32) {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::WindowsAndMessaging::MessageBoxW;
+    let mut t: Vec<u16> = std::ffi::OsStr::new(title).encode_wide().collect();
+    t.push(0);
+    let mut b: Vec<u16> = std::ffi::OsStr::new(body).encode_wide().collect();
+    b.push(0);
+    unsafe {
+        MessageBoxW(std::ptr::null_mut(), b.as_ptr(), t.as_ptr(), flags);
+    }
+}
+
+#[cfg(target_os = "windows")]
+pub fn open_url_in_system_browser(url: &str) {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    let mut op: Vec<u16> = std::ffi::OsStr::new("open").encode_wide().collect();
+    op.push(0);
+    let mut target: Vec<u16> = std::ffi::OsStr::new(url).encode_wide().collect();
+    target.push(0);
+    let h = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            op.as_ptr(),
+            target.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    if (h as isize) <= 32 {
+        if std::process::Command::new("cmd").args(["/C", "start", "", url]).spawn().is_err() {
+            let _ = std::process::Command::new("explorer.exe").arg(url).spawn();
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub fn open_url_in_system_browser(url: &str) {
+    use std::process::Stdio;
+    let _ = std::process::Command::new("open")
+        .arg(url)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+pub fn open_url_in_system_browser(url: &str) {
+    use std::process::Stdio;
+    for bin in ["xdg-open", "sensible-browser", "x-www-browser", "firefox", "chromium", "chromium-browser", "google-chrome"] {
+        if let Ok(child) = std::process::Command::new(bin)
+            .arg(url)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+        {
+            drop(child);
+            return;
+        }
+    }
+}
+
+fn has_desktop_display() -> bool {
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    {
+        true
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        env::var_os("DISPLAY").is_some() || env::var_os("WAYLAND_DISPLAY").is_some()
+    }
+}
+
+fn wait_for_shutdown_signal(rt: &tokio::runtime::Runtime, state: &Arc<AppState>) {
+    rt.block_on(async {
+        #[cfg(unix)]
+        {
+            let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).ok();
+            tokio::select! {
+                _ = tokio::signal::ctrl_c() => {}
+                _ = async {
+                    if let Some(ref mut sig) = term {
+                        sig.recv().await;
+                    } else {
+                        std::future::pending::<()>().await;
+                    }
+                } => {}
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            tokio::signal::ctrl_c().await.ok();
+        }
+        state.sup.lock().await.shutdown_all().await;
+    });
+    supervisor::emergency_kill_all_sync();
+}
+
+#[cfg(target_os = "windows")]
+fn install_windows_crash_hook(headless: bool) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK};
+    if headless {
+        return;
+    }
+    std::panic::set_hook(Box::new(|info| {
+        let loc = info
+            .location()
+            .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
+            .unwrap_or_else(|| "bilinmeyen konum".into());
+        let payload = if let Some(s) = info.payload().downcast_ref::<&str>() {
+            (*s).to_string()
+        } else if let Some(s) = info.payload().downcast_ref::<String>() {
+            s.clone()
+        } else {
+            "Beklenmeyen iç hata".into()
+        };
+        let detail = format!("PANIC at {loc}: {payload}");
+        append_boot_log(&detail);
+        let log_path = app_config_dir().join("boot.log");
+        win_message_box(
+            "SIĞINAK PORTAL — Başlatma Hatası",
+            &format!(
+                "SIĞINAK PORTAL beklenmeyen bir hatayla karşılaştı:\n\n{payload}\n({loc})\n\nGünlük dosyası:\n{}\n\nTarayıcı yedeği için BASLAT_WINDOWS.bat ile veya '--headless' parametresiyle çalıştırabilirsiniz.",
+                log_path.display()
+            ),
+            MB_OK | MB_ICONERROR,
+        );
+    }));
+}
+
+fn bind_loopback_with_fallback(
+    rt: &tokio::runtime::Runtime,
+    preferred: u16,
+) -> Result<(tokio::net::TcpListener, u16), String> {
+    let mut candidates = vec![preferred];
+    if env::var_os("SIGINAK_STRICT_PORT").is_none() {
+        for p in 8081..=8099 {
+            if p != preferred {
+                candidates.push(p);
+            }
+        }
+        candidates.push(0);
+    }
+    let mut last_err = String::new();
+    for port in candidates {
+        let addr = SocketAddr::from(([127, 0, 0, 1], port));
+        match rt.block_on(tokio::net::TcpListener::bind(addr)) {
+            Ok(l) => {
+                let actual = l.local_addr().map(|a| a.port()).unwrap_or(port);
+                return Ok((l, actual));
+            }
+            Err(e) => {
+                last_err = format!("{addr}: {e}");
+            }
+        }
+    }
+    Err(last_err)
+}
+
 fn main() {
+    let web_mode = env::args().any(|a| a == "--web" || a == "--browser")
+        || env::var_os("SIGINAK_WEB_MODE").is_some();
+    let explicit_headless = env::args().any(|a| a == "--headless") || env::var_os("SIGINAK_HEADLESS").is_some();
+    let headless = if cfg!(not(feature = "gui")) {
+        true
+    } else {
+        explicit_headless || (web_mode && !has_desktop_display())
+    };
+    #[cfg(target_os = "windows")]
+    install_windows_crash_hook(explicit_headless);
+
+    append_boot_log(&format!(
+        "boot start (headless={headless}, web_mode={web_mode}, exe={})",
+        env::current_exe().map(|p| p.display().to_string()).unwrap_or_default()
+    ));
+
     let _ = rustls::crypto::ring::default_provider().install_default();
 
     let rt = Arc::new(
-        tokio::runtime::Builder::new_multi_thread()
+        match tokio::runtime::Builder::new_multi_thread()
             .worker_threads(6)
             .enable_all()
             .build()
-            .expect("tokio runtime"),
+        {
+            Ok(r) => r,
+            Err(e) => {
+                let msg = format!("tokio runtime başlatılamadı: {e}");
+                append_boot_log(&msg);
+                #[cfg(target_os = "windows")]
+                if !headless {
+                    use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK};
+                    win_message_box("SIĞINAK PORTAL — Hata", &msg, MB_OK | MB_ICONERROR);
+                }
+                return;
+            }
+        },
     );
 
     let usb_root = find_default_usb_root();
+    append_boot_log(&format!("usb_root={}", usb_root.display()));
     let sup = Supervisor::new(usb_root.clone());
     let initial_window_mode = sup.settings.window_mode.clone();
     let _initial_wm_ref = &initial_window_mode;
@@ -235,13 +447,23 @@ fn main() {
         Default::default()
     });
 
-    let http_port: u16 = env::var("SIGINAK_PORT").ok().and_then(|s| s.parse().ok()).unwrap_or(8080);
-    let https_port: u16 = env::var("SIGINAK_HTTPS_PORT").ok().and_then(|s| s.parse().ok()).unwrap_or(8443);
-    let headless = if cfg!(not(feature = "gui")) {
-        true
-    } else {
-        env::args().any(|a| a == "--headless") || env::var_os("SIGINAK_HEADLESS").is_some()
+    let preferred_port: u16 = env::var("SIGINAK_PORT").ok().and_then(|s| s.parse().ok()).unwrap_or(8080);
+    let (loopback_listener, http_port) = match bind_loopback_with_fallback(&rt, preferred_port) {
+        Ok(res) => res,
+        Err(e) => {
+            let msg = format!("Yerel sunucu portu (127.0.0.1:{preferred_port}) açılamadı: {e}");
+            append_boot_log(&msg);
+            eprintln!("KRİTİK: {msg}");
+            #[cfg(target_os = "windows")]
+            if !headless {
+                use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK};
+                win_message_box("SIĞINAK PORTAL — Port Hatası", &msg, MB_OK | MB_ICONERROR);
+            }
+            return;
+        }
     };
+    append_boot_log(&format!("loopback HTTP bound on 127.0.0.1:{http_port}"));
+    let https_port: u16 = env::var("SIGINAK_HTTPS_PORT").ok().and_then(|s| s.parse().ok()).unwrap_or(8443);
 
     let (chat_tx, _) = broadcast::channel::<LanChatMsg>(128);
     #[cfg(feature = "gui")]
@@ -312,24 +534,16 @@ fn main() {
 
     // Bind primary loopback Axum server BEFORE launching WebView or heavy USB I/O
     let app_loop = build_router(state.clone());
-    let bind_addr = SocketAddr::from(([127, 0, 0, 1], http_port));
-    match rt.block_on(tokio::net::TcpListener::bind(bind_addr)) {
-        Ok(listener) => {
-            rt.spawn(async move {
-                if let Err(e) = axum::serve(
-                    listener,
-                    app_loop.into_make_service_with_connect_info::<SocketAddr>(),
-                )
-                .await
-                {
-                    eprintln!("HTTP loopback sunucu hatası: {e}");
-                }
-            });
+    rt.spawn(async move {
+        if let Err(e) = axum::serve(
+            loopback_listener,
+            app_loop.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .await
+        {
+            eprintln!("HTTP loopback sunucu hatası: {e}");
         }
-        Err(e) => {
-            eprintln!("KRİTİK: http://{} portu bağlanamadı ({e}). Eski bir örnek çalışıyor olabilir.", bind_addr);
-        }
-    }
+    });
 
     let st_pre = state.clone();
     rt.spawn(async move {
@@ -435,135 +649,204 @@ fn main() {
     });
 
     if headless {
-        println!("SIGINAK_HEADLESS_READY http://127.0.0.1:{}", http_port);
-        rt.block_on(async {
-            #[cfg(unix)]
-            {
-                let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).ok();
-                tokio::select! {
-                    _ = tokio::signal::ctrl_c() => {}
-                    _ = async {
-                        if let Some(ref mut sig) = term {
-                            sig.recv().await;
-                        } else {
-                            std::future::pending::<()>().await;
-                        }
-                    } => {}
-                }
-            }
-            #[cfg(not(unix))]
-            {
-                tokio::signal::ctrl_c().await.ok();
-            }
-            state.sup.lock().await.shutdown_all().await;
-        });
-        supervisor::emergency_kill_all_sync();
+        let web_url = format!("http://127.0.0.1:{http_port}/");
+        println!("SIGINAK_HEADLESS_READY {}", web_url);
+        if web_mode && env::var_os("SIGINAK_NO_BROWSER_SPAWN").is_none() {
+            open_url_in_system_browser(&web_url);
+        }
+        wait_for_shutdown_signal(&rt, &state);
         return;
     }
 
     #[cfg(feature = "gui")]
     {
+        if web_mode {
+            let web_url = format!("http://127.0.0.1:{http_port}/?web=1");
+            append_boot_log(&format!("launching dedicated --web browser mode: {web_url}"));
+            if env::var_os("SIGINAK_NO_BROWSER_SPAWN").is_none() {
+                open_url_in_system_browser(&web_url);
+            }
+            let event_loop = event_loop.expect("gui event loop");
+            match WindowBuilder::new()
+                .with_title(&format!("SIĞINAK PORTAL — Web Tarayıcı Modu ({web_url}) — Kapatırsanız sunucu durur"))
+                .with_inner_size(tao::dpi::LogicalSize::new(560.0, 120.0))
+                .with_theme(Some(Theme::Dark))
+                .with_decorations(true)
+                .with_resizable(true)
+                .build(&event_loop)
+            {
+                Ok(window) => {
+                    #[cfg(target_os = "windows")]
+                    apply_windows_dark_titlebar(window.hwnd());
+                    let _keep = state.clone();
+                    event_loop.run(move |event, _, control_flow| {
+                        *control_flow = ControlFlow::Wait;
+                        if matches!(event, Event::WindowEvent { event: WindowEvent::CloseRequested, .. }) {
+                            window.set_visible(false);
+                            supervisor::emergency_kill_all_sync();
+                            *control_flow = ControlFlow::Exit;
+                        }
+                    });
+                }
+                Err(e) => {
+                    append_boot_log(&format!("--web control window skipped ({e}), staying alive headless"));
+                    wait_for_shutdown_signal(&rt, &state);
+                }
+            }
+            return;
+        }
         let event_loop = event_loop.expect("gui event loop");
         let use_system_decor = initial_window_mode == "system";
-        let window = WindowBuilder::new()
+        let window = match WindowBuilder::new()
             .with_title("SIĞINAK PORTAL — Çevrimdışı Bilgi, Harita & Yapay Zeka")
             .with_inner_size(tao::dpi::LogicalSize::new(1480.0, 920.0))
             .with_theme(Some(Theme::Dark))
             .with_decorations(use_system_decor)
             .with_resizable(true)
             .build(&event_loop)
-            .expect("window");
+        {
+            Ok(w) => w,
+            Err(e) => {
+                let msg = format!("Pencere oluşturulamadı: {e}");
+                append_boot_log(&msg);
+                #[cfg(target_os = "windows")]
+                {
+                    use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK};
+                    let url = format!("http://127.0.0.1:{http_port}/");
+                    open_url_in_system_browser(&url);
+                    win_message_box(
+                        "SIĞINAK PORTAL — Pencere Hatası",
+                        &format!("{msg}\n\nTarayıcı üzerinden erişim denendi: {url}"),
+                        MB_OK | MB_ICONERROR,
+                    );
+                }
+                return;
+            }
+        };
 
         #[cfg(target_os = "windows")]
         apply_windows_dark_titlebar(window.hwnd());
 
         let url = format!("http://127.0.0.1:{}/", http_port);
+        let build_wv_with_dir = |data_dir: std::path::PathBuf| -> Result<(WebContext, wry::WebView), wry::Error> {
+            let _ = std::fs::create_dir_all(&data_dir);
+            let mut web_ctx = WebContext::new(Some(data_dir));
+            let ipc_proxy = window_tx.clone();
+            let dl_proxy = window_tx.clone();
+            let nw_proxy = window_tx.clone();
+            let builder = WebViewBuilder::new_with_web_context(&mut web_ctx)
+                .with_background_color((8, 14, 29, 255))
+                .with_ipc_handler(move |req| {
+                    if let Some(ref p) = ipc_proxy {
+                        match req.body().as_str() {
+                            "win:drag" => { let _ = p.send_event(WindowCmd::Drag); }
+                            "win:minimize" => { let _ = p.send_event(WindowCmd::Minimize); }
+                            "win:maximize" => { let _ = p.send_event(WindowCmd::ToggleMaximize); }
+                            "win:close" => { let _ = p.send_event(WindowCmd::Close); }
+                            "win:decorations:on" => { let _ = p.send_event(WindowCmd::SetDecorations(true)); }
+                            "win:decorations:off" => { let _ = p.send_event(WindowCmd::SetDecorations(false)); }
+                            _ => {}
+                        }
+                    }
+                })
+                .with_url(&url)
+                .with_download_started_handler(move |uri, dst| {
+                    if let Some(pdf_rel) = extract_kiwix_pdf_path_from_uri(&uri) {
+                        if let Some(ref p) = dl_proxy {
+                            let _ = p.send_event(WindowCmd::OpenPdf(pdf_rel));
+                        }
+                        return false;
+                    }
+                    let fname = resolve_download_filename(&uri, dst);
+                    if dst.as_os_str().is_empty() || dst.is_relative() {
+                        let dl_dir = env::var_os("USERPROFILE")
+                            .or_else(|| env::var_os("HOME"))
+                            .map(|h| std::path::PathBuf::from(h).join("Downloads"))
+                            .unwrap_or_else(std::env::temp_dir);
+                        let _ = std::fs::create_dir_all(&dl_dir);
+                        *dst = dl_dir.join(fname);
+                    } else if let Some(p) = dst.parent() {
+                        let _ = std::fs::create_dir_all(p);
+                    }
+                    true
+                })
+                .with_new_window_req_handler(move |uri, _| {
+                    if let Some(pdf_rel) = extract_kiwix_pdf_path_from_uri(&uri) {
+                        if let Some(ref p) = nw_proxy {
+                            let _ = p.send_event(WindowCmd::OpenPdf(pdf_rel));
+                        }
+                        return wry::NewWindowResponse::Deny;
+                    }
+                    wry::NewWindowResponse::Allow
+                });
+
+            #[cfg(any(target_os = "windows", target_os = "macos"))]
+            let wv = builder.build(&window)?;
+            #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+            let wv = {
+                invalidate_stale_webkit_cache();
+                let vbox = window.default_vbox().expect("gtk vbox");
+                builder.build_gtk(vbox)?
+            };
+            Ok((web_ctx, wv))
+        };
+
         let web_data_dir = app_config_dir().join("WebViewData");
-        let _ = std::fs::create_dir_all(&web_data_dir);
-        let mut web_ctx = WebContext::new(Some(web_data_dir));
-
-        let ipc_proxy = window_tx.clone();
-        let dl_proxy = window_tx.clone();
-        let nw_proxy = window_tx.clone();
-        let builder = WebViewBuilder::new_with_web_context(&mut web_ctx)
-            .with_background_color((8, 14, 29, 255))
-            .with_ipc_handler(move |req| {
-                if let Some(ref p) = ipc_proxy {
-                    match req.body().as_str() {
-                        "win:drag" => { let _ = p.send_event(WindowCmd::Drag); }
-                        "win:minimize" => { let _ = p.send_event(WindowCmd::Minimize); }
-                        "win:maximize" => { let _ = p.send_event(WindowCmd::ToggleMaximize); }
-                        "win:close" => { let _ = p.send_event(WindowCmd::Close); }
-                        "win:decorations:on" => { let _ = p.send_event(WindowCmd::SetDecorations(true)); }
-                        "win:decorations:off" => { let _ = p.send_event(WindowCmd::SetDecorations(false)); }
-                        _ => {}
-                    }
-                }
-            })
-            .with_url(&url)
-            .with_download_started_handler(move |uri, dst| {
-                if let Some(pdf_rel) = extract_kiwix_pdf_path_from_uri(&uri) {
-                    if let Some(ref p) = dl_proxy {
-                        let _ = p.send_event(WindowCmd::OpenPdf(pdf_rel));
-                    }
-                    return false;
-                }
-                let fname = resolve_download_filename(&uri, dst);
-                if dst.as_os_str().is_empty() || dst.is_relative() {
-                    let dl_dir = env::var_os("USERPROFILE")
-                        .or_else(|| env::var_os("HOME"))
-                        .map(|h| std::path::PathBuf::from(h).join("Downloads"))
-                        .unwrap_or_else(std::env::temp_dir);
-                    let _ = std::fs::create_dir_all(&dl_dir);
-                    *dst = dl_dir.join(fname);
-                } else if let Some(p) = dst.parent() {
-                    let _ = std::fs::create_dir_all(p);
-                }
-                true
-            })
-            .with_new_window_req_handler(move |uri, _| {
-                if let Some(pdf_rel) = extract_kiwix_pdf_path_from_uri(&uri) {
-                    if let Some(ref p) = nw_proxy {
-                        let _ = p.send_event(WindowCmd::OpenPdf(pdf_rel));
-                    }
-                    return wry::NewWindowResponse::Deny;
-                }
-                wry::NewWindowResponse::Allow
-            });
-
         #[cfg(target_os = "windows")]
-        let webview_opt: Option<wry::WebView> = match builder.build(&window) {
-            Ok(wv) => Some(wv),
-            Err(e) => {
-                use std::os::windows::ffi::OsStrExt;
-                use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONWARNING, MB_OK};
-                window.set_visible(false);
-                let msg: Vec<u16> = std::ffi::OsStr::new(&format!(
-                    "Microsoft Edge WebView2 Runtime bulunamadı ({e}).\n\nSIĞINAK PORTAL varsayılan tarayıcınızda açılacak: http://127.0.0.1:{http_port}/\n\n(Kapatmak için Windows görev çubuğu veya bu pencereyi kapatabilirsiniz.)\0"
-                ))
-                .encode_wide()
-                .collect();
-                let title: Vec<u16> = std::ffi::OsStr::new("SIĞINAK PORTAL — Tarayıcı Modu\0").encode_wide().collect();
-                let _ = std::process::Command::new("explorer.exe").arg(&url).spawn();
-                unsafe { MessageBoxW(std::ptr::null_mut(), msg.as_ptr(), title.as_ptr(), MB_OK | MB_ICONWARNING); }
-                None
+        let (_web_ctx_hold, webview_opt): (Option<WebContext>, Option<wry::WebView>) = match build_wv_with_dir(web_data_dir) {
+            Ok((ctx, wv)) => {
+                append_boot_log("WebView2 initialized cleanly");
+                (Some(ctx), Some(wv))
+            }
+            Err(first_err) => {
+                append_boot_log(&format!("WebView2 primary init failed: {first_err}"));
+                let first_s = format!("{first_err}");
+                let runtime_missing = first_s.contains("0x80070002") || first_s.to_ascii_lowercase().contains("not found");
+                let retry_res = if !runtime_missing {
+                    let tmp_wv = env::temp_dir().join(format!("SIGINAK_WV2_{}", std::process::id()));
+                    build_wv_with_dir(tmp_wv)
+                } else {
+                    Err(first_err)
+                };
+                match retry_res {
+                    Ok((ctx, wv)) => {
+                        append_boot_log("WebView2 initialized via temp fallback profile");
+                        (Some(ctx), Some(wv))
+                    }
+                    Err(e) => {
+                        use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONWARNING, MB_OK};
+                        append_boot_log(&format!("WebView2 unavailable, switching to browser fallback: {e}"));
+                        open_url_in_system_browser(&url);
+                        window.set_decorations(true);
+                        window.set_inner_size(tao::dpi::LogicalSize::new(560.0, 140.0));
+                        window.set_title(&format!("SIĞINAK PORTAL — Tarayıcı Modu ({url}) — Çıkış için kapatın"));
+                        #[cfg(target_os = "windows")]
+                        apply_windows_dark_titlebar(window.hwnd());
+                        win_message_box(
+                            "SIĞINAK PORTAL — Tarayıcı Modu",
+                            &format!(
+                                "Microsoft Edge WebView2 başlatılamadı ({e}).\n\nSIĞINAK PORTAL varsayılan tarayıcınızda açıldı:\n{url}\n\nİşiniz bitince arka plandaki bu küçük 'SIĞINAK PORTAL' penceresini kapatabilirsiniz."
+                            ),
+                            MB_OK | MB_ICONWARNING,
+                        );
+                        (None, None)
+                    }
+                }
             }
         };
-        #[cfg(target_os = "macos")]
-        let webview_opt = Some(builder.build(&window).expect("webview"));
-        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-        let webview_opt = {
-            invalidate_stale_webkit_cache();
-            let vbox = window.default_vbox().expect("gtk vbox");
-            Some(builder.build_gtk(vbox).expect("webkitgtk webview"))
+        #[cfg(not(target_os = "windows"))]
+        let (_web_ctx_hold, webview_opt): (Option<WebContext>, Option<wry::WebView>) = {
+            let (ctx, wv) = build_wv_with_dir(web_data_dir).expect("webview");
+            (Some(ctx), Some(wv))
         };
 
         let _st_exit = state.clone();
         event_loop.run(move |event, _, control_flow| {
             *control_flow = ControlFlow::Wait;
+            let _keep_ctx = &_web_ctx_hold;
             if webview_opt.is_none() {
-                // Browser fallback mode on Windows without WebView2: keep server running until user closes fallback dialog/window
                 if matches!(event, Event::WindowEvent { event: WindowEvent::CloseRequested, .. }) {
+                    window.set_visible(false);
                     supervisor::emergency_kill_all_sync();
                     *control_flow = ControlFlow::Exit;
                 }

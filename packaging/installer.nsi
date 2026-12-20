@@ -67,6 +67,7 @@ Section "SIGINAK PORTAL (Ana Uygulama + Acil Harita)" SecMain
 
   CreateDirectory "$SMPROGRAMS\SIGINAK PORTAL"
   CreateShortcut "$SMPROGRAMS\SIGINAK PORTAL\SIGINAK PORTAL.lnk" "$INSTDIR\SIGINAK_WINDOWS.exe" "" "$INSTDIR\siginak-portal.ico"
+  CreateShortcut "$SMPROGRAMS\SIGINAK PORTAL\SIGINAK PORTAL (Web Tarayici Modu).lnk" "$INSTDIR\SIGINAK_WINDOWS.exe" "--web" "$INSTDIR\siginak-portal.ico"
   CreateShortcut "$SMPROGRAMS\SIGINAK PORTAL\Acil Harita.lnk" "$INSTDIR\ACIL_HARITA_WINDOWS.exe" "" "$INSTDIR\siginak-portal.ico"
   CreateShortcut "$SMPROGRAMS\SIGINAK PORTAL\Kaldir.lnk" "$INSTDIR\Uninstall.exe"
   CreateShortcut "$DESKTOP\SIGINAK PORTAL.lnk" "$INSTDIR\SIGINAK_WINDOWS.exe" "" "$INSTDIR\siginak-portal.ico"
@@ -95,6 +96,7 @@ Section "Uninstall"
 
   Delete "$DESKTOP\SIGINAK PORTAL.lnk"
   Delete "$SMPROGRAMS\SIGINAK PORTAL\SIGINAK PORTAL.lnk"
+  Delete "$SMPROGRAMS\SIGINAK PORTAL\SIGINAK PORTAL (Web Tarayici Modu).lnk"
   Delete "$SMPROGRAMS\SIGINAK PORTAL\Acil Harita.lnk"
   Delete "$SMPROGRAMS\SIGINAK PORTAL\Kaldir.lnk"
   RMDir "$SMPROGRAMS\SIGINAK PORTAL"

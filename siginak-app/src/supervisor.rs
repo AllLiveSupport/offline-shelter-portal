@@ -226,14 +226,91 @@ cp -f "$BIN" "$TMP_BIN" && chmod +x "$TMP_BIN"
 exec "$TMP_BIN" "$@"
 "#;
 
-const BASLAT_WINDOWS_BAT: &str = "@echo off\r\ncd /d \"%~dp0\"\r\nset \"SIGINAK_USB_ROOT=%~dp0\"\r\nif exist \"SIGINAK_WINDOWS.exe\" (\r\n  start \"\" \"%~dp0SIGINAK_WINDOWS.exe\"\r\n) else (\r\n  echo SIGINAK_WINDOWS.exe bulunamadi! Lutfen Windows ikilisini bu USB kokune kopyalayin.\r\n  pause\r\n)\r\n";
+const BASLAT_WINDOWS_BAT: &str = "\
+@echo off\r\n\
+chcp 65001 >nul\r\n\
+cd /d \"%~dp0\"\r\n\
+set \"SIGINAK_USB_ROOT=%~dp0\"\r\n\
+echo ============================================================\r\n\
+echo  SIGINAK PORTAL - Cevrimdisi Bilgi, Harita ve Yapay Zeka\r\n\
+echo  USB Koku: %~dp0\r\n\
+echo ============================================================\r\n\
+if exist \"SIGINAK_WINDOWS.exe\" (\r\n\
+  echo [*] SIGINAK_WINDOWS.exe baslatiliyor...\r\n\
+  \"%~dp0SIGINAK_WINDOWS.exe\"\r\n\
+  if errorlevel 1 (\r\n\
+    echo.\r\n\
+    echo [!] SIGINAK_WINDOWS.exe hata kodu ile kapandi: %ERRORLEVEL%\r\n\
+    if exist \"%LOCALAPPDATA%\\SIGINAK_PORTAL\\boot.log\" (\r\n\
+      echo --- Son Gunluk ---\r\n\
+      type \"%LOCALAPPDATA%\\SIGINAK_PORTAL\\boot.log\"\r\n\
+      echo ------------------\r\n\
+    )\r\n\
+    echo [*] Tarayici yedeği --headless ile deneniyor: http://127.0.0.1:8080/\r\n\
+    start \"\" \"http://127.0.0.1:8080/\"\r\n\
+    \"%~dp0SIGINAK_WINDOWS.exe\" --headless\r\n\
+    pause\r\n\
+  )\r\n\
+) else if exist \"SIGINAK_WINDOWS_KURULUM.exe\" (\r\n\
+  echo [!] Tasinabilir SIGINAK_WINDOWS.exe bulunamadi; kurulum sihirbazi baslatiliyor...\r\n\
+  \"%~dp0SIGINAK_WINDOWS_KURULUM.exe\"\r\n\
+) else (\r\n\
+  echo [!] SIGINAK_WINDOWS.exe bulunamadi! Lutfen Windows ikilisini bu USB kokune kopyalayin.\r\n\
+  pause\r\n\
+)\r\n";
+
+const BASLAT_WEB_TARAYICIDA_AC_SH: &str = r#"#!/usr/bin/env bash
+set -e
+HERE="$(cd "$(dirname "$0")" && pwd)"
+export SIGINAK_USB_ROOT="$HERE"
+BIN="$HERE/SIGINAK_LINUX_PORTABLE"
+if [ ! -f "$BIN" ]; then
+  BIN="$(ls "$HERE"/SIGINAK_PORTAL*.AppImage 2>/dev/null | head -n1 || true)"
+fi
+if [ -z "$BIN" ] || [ ! -f "$BIN" ]; then
+  echo "SIGINAK_LINUX_PORTABLE bulunamadi: $HERE"
+  exit 1
+fi
+if [ -x "$BIN" ]; then
+  exec "$BIN" --web "$@"
+fi
+TMP_BIN="/tmp/SIGINAK_PORTAL_USB_RUN_$(id -u)"
+cp -f "$BIN" "$TMP_BIN" && chmod +x "$TMP_BIN"
+exec "$TMP_BIN" --web "$@"
+"#;
+
+const BASLAT_WEB_TARAYICIDA_AC_BAT: &str = "\
+@echo off\r\n\
+chcp 65001 >nul\r\n\
+cd /d \"%~dp0\"\r\n\
+set \"SIGINAK_USB_ROOT=%~dp0\"\r\n\
+echo ============================================================\r\n\
+echo  SIGINAK PORTAL - WEB TARAYICI MODU (Eski Sistemler / Hafif)\r\n\
+echo  USB Koku: %~dp0\r\n\
+echo ============================================================\r\n\
+if exist \"SIGINAK_WINDOWS.exe\" (\r\n\
+  echo [*] Web tarayicinizda http://127.0.0.1:8080/ aciliyor...\r\n\
+  \"%~dp0SIGINAK_WINDOWS.exe\" --web\r\n\
+  if errorlevel 1 (\r\n\
+    echo [!] Cikis kodu: %ERRORLEVEL%. Headless tarayici modu deneniyor...\r\n\
+    start \"\" \"http://127.0.0.1:8080/?web=1\"\r\n\
+    \"%~dp0SIGINAK_WINDOWS.exe\" --headless\r\n\
+    pause\r\n\
+  )\r\n\
+) else (\r\n\
+  echo [!] SIGINAK_WINDOWS.exe bulunamadi! Lutfen Windows ikilisini USB kokune kopyalayin.\r\n\
+  pause\r\n\
+)\r\n";
 
 const USB_LAUNCHER_README_TXT: &str = "\
 SIĞINAK PORTAL — ACİL DURUM USB BAŞLATMA REHBERİ
 =================================================
-Bu USB bellek internet kesintisinde yeni bir bilgisayarda doğrudan çalışacak şekilde hazırlanmıştır:
-- Windows PC: SIGINAK_WINDOWS.exe veya BASLAT_WINDOWS.bat dosyasına çift tıklayın (Yalnız harita: ACIL_HARITA_WINDOWS.exe).
-- Linux PC  : SIGINAK_LINUX_PORTABLE dosyasına çift tıklayın veya terminalde 'bash BASLAT_LINUX.sh' çalıştırın (Yalnız harita: ACIL_HARITA_LINUX_PORTABLE).
+Bu USB bellek internet kesintisinde yeni ve eski bilgisayarlarda doğrudan çalışacak şekilde hazırlanmıştır:
+- Windows PC (Uygulama Penceresi): SIGINAK_WINDOWS.exe veya BASLAT_WINDOWS.bat (Yalnız harita: ACIL_HARITA_WINDOWS.exe).
+- Windows PC (Web Tarayıcı Modu / Eski PC): BASLAT_WEB_TARAYICIDA_AC.bat veya '--web' ile açıp Chrome/Edge/Firefox'tan tüm özellikleri kullanın.
+- Windows PC (Kalıcı Kurulum + Güvenlik Duvarı Kuralı): SIGINAK_WINDOWS_KURULUM.exe dosyasına çift tıklayın.
+- Linux PC  : SIGINAK_LINUX_PORTABLE veya 'bash BASLAT_LINUX.sh' (Web Tarayıcı Modu: 'bash BASLAT_WEB_TARAYICIDA_AC.sh').
+- Tanılama Günlüğü (Windows): %LOCALAPPDATA%\\SIGINAK_PORTAL\\boot.log
 ";
 
 #[derive(Clone, Serialize)]
@@ -310,6 +387,8 @@ fn provision_usb_launchers_inner(usb_root: &Path, force_overwrite: bool) -> Laun
     };
     write_if_diff("BASLAT_LINUX.sh", BASLAT_LINUX_SH.as_bytes(), true, &mut updated);
     write_if_diff("BASLAT_WINDOWS.bat", BASLAT_WINDOWS_BAT.as_bytes(), false, &mut updated);
+    write_if_diff("BASLAT_WEB_TARAYICIDA_AC.sh", BASLAT_WEB_TARAYICIDA_AC_SH.as_bytes(), true, &mut updated);
+    write_if_diff("BASLAT_WEB_TARAYICIDA_AC.bat", BASLAT_WEB_TARAYICIDA_AC_BAT.as_bytes(), false, &mut updated);
     write_if_diff("BENI_OKU_BASLAT.txt", USB_LAUNCHER_README_TXT.as_bytes(), false, &mut updated);
 
     // Copy real companion Linux & Windows portable launchers onto USB root when available locally.
@@ -372,11 +451,12 @@ fn provision_usb_launchers_inner(usb_root: &Path, force_overwrite: bool) -> Laun
 
     let disks = Disks::new_with_refreshed_list();
     let (_, mut free_gb) = find_disk_space_for_path(&disks, usb_root);
-    let targets: [(&str, &[&str], bool); 4] = [
+    let targets: [(&str, &[&str], bool); 5] = [
         ("SIGINAK_LINUX_PORTABLE", &["SIGINAK_LINUX_PORTABLE"], true),
         ("SIGINAK_WINDOWS.exe", &["SIGINAK_WINDOWS.exe"], false),
         ("ACIL_HARITA_LINUX_PORTABLE", &["ACIL_HARITA_LINUX_PORTABLE"], true),
         ("ACIL_HARITA_WINDOWS.exe", &["ACIL_HARITA_WINDOWS.exe"], false),
+        ("SIGINAK_WINDOWS_KURULUM.exe", &["SIGINAK_PORTAL-2.0.0-win64-setup.exe", "SIGINAK_WINDOWS_KURULUM.exe"], false),
     ];
 
     for (dst_name, cand_names, exec_bit) in targets {
@@ -3816,6 +3896,10 @@ mod tests {
         fs::write(tmp.join("SIGINAK_LINUX_PORTABLE"), b"\x7fELF").unwrap();
         fs::write(tmp.join("SIGINAK_WINDOWS.exe"), b"MZ").unwrap();
         assert_eq!(has_cross_platform_launchers(&tmp), (true, true));
+        provision_usb_launchers(&tmp);
+        assert!(tmp.join("BASLAT_WINDOWS.bat").is_file());
+        assert!(tmp.join("BASLAT_WEB_TARAYICIDA_AC.bat").is_file());
+        assert!(tmp.join("BASLAT_WEB_TARAYICIDA_AC.sh").is_file());
         let _ = fs::remove_dir_all(&tmp);
     }
 }

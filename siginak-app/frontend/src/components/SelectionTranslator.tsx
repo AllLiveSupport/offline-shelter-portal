@@ -76,26 +76,49 @@ export function SelectionTranslator({
     return () => window.removeEventListener('siginak-refresh', loadLangs);
   }, []);
 
+  const [trAbortCtrl, setTrAbortCtrl] = useState<AbortController | null>(null);
+  const [trProg, setTrProg] = useState('');
+
   const translateNow = async (txt: string, sL: string, tL: string) => {
-    if (!txt.trim()) return;
+    const clean = txt.trim();
+    if (!clean) return;
+    try { trAbortCtrl?.abort(); } catch {}
+    const ac = new AbortController();
+    setTrAbortCtrl(ac);
     setBusy(true);
     setErr('');
+    setTrProg('');
+    setDstText('');
     try {
-      const r = await fetch('/api/translate/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ q: txt.slice(0, 3000), source: sL, target: tL }),
+      const { translateTextChunked } = await import('../utils/chunkTranslate');
+      const res = await translateTextChunked({
+        text: clean.slice(0, 250000),
+        source: sL,
+        target: tL,
+        maxChunkChars: 2400,
+        signal: ac.signal,
+        onProgress: (p) => {
+          if (ac.signal.aborted) return;
+          setDstText(p.translatedSoFar);
+          if (p.totalChunks > 1) {
+            setTrProg(`${p.doneChunks}/${p.totalChunks}`);
+          }
+        },
       });
-      const j = await r.json();
-      if (!r.ok || j.error) {
-        setErr(j.error || (isEn ? 'Translation service not started yet.' : 'Çeviri servisi hazır değil (Donanımdan veya Ana Komuta’dan başlatın).'));
-      } else {
-        setDstText(j.translatedText || '');
+      if (!ac.signal.aborted) {
+        setDstText(res.translatedText || '');
       }
     } catch (e: any) {
-      setErr(String(e?.message || e || 'Bağlantı hatası'));
+      if (e?.name !== 'AbortError') {
+        setErr(String(e?.message || e || (isEn ? 'Translation service not started yet.' : 'Çeviri servisi hazır değil (Donanımdan veya Ana Komuta’dan başlatın).')));
+      }
+    } finally {
+      setTrAbortCtrl((cur) => (cur === ac ? null : cur));
+      if (!ac.signal.aborted) {
+        setBusy(false);
+        setTrProg('');
+      }
     }
-    setBusy(false);
   };
 
   const openModalWithText = (txt: string) => {
@@ -121,7 +144,7 @@ export function SelectionTranslator({
         }
         const sel = doc.getSelection();
         const txt = (sel?.toString() || '').trim();
-        if (txt.length < 2 || txt.length > 2800) {
+        if (txt.length < 2 || txt.length > 250000) {
           return;
         }
         let x = window.innerWidth - 220;
@@ -348,15 +371,41 @@ export function SelectionTranslator({
                 <textarea
                   value={srcText}
                   onChange={(e) => setSrcText(e.target.value)}
-                  className="h-44 rounded border border-[#334155] bg-[#0b1120] p-3 text-sm leading-relaxed text-[#e2e8f0]"
+                  className="h-56 rounded border border-[#334155] bg-[#0b1120] p-3 text-sm leading-relaxed text-[#e2e8f0]"
                 />
-                <div className="h-44 overflow-y-auto rounded border border-[#10b981]/30 bg-[#0b1120] p-3 text-sm leading-relaxed text-[#7bd0ff] whitespace-pre-wrap">
-                  {busy ? (isEn ? 'Argos CTranslate2 translating...' : 'Argos CTranslate2 çeviriyor...') : err ? <span className="text-[#ffb4ab]">{err}</span> : (dstText || '—')}
+                <div className="h-56 overflow-y-auto rounded border border-[#10b981]/30 bg-[#0b1120] p-3 text-sm leading-relaxed text-[#7bd0ff] whitespace-pre-wrap">
+                  {err ? <span className="text-[#ffb4ab]">{err}</span> : dstText ? (
+                    <>
+                      {dstText}
+                      {busy && (
+                        <div className="mt-2 text-[11px] font-mono text-[#ffc174]">
+                          ⏳ {isEn ? `Translating chunks (${trProg || '...'})...` : `Parçalar çevriliyor (${trProg || '...'})...`}
+                        </div>
+                      )}
+                    </>
+                  ) : busy ? (
+                    isEn ? `Argos CTranslate2 translating${trProg ? ` (${trProg})` : ''}...` : `Argos CTranslate2 çeviriyor${trProg ? ` (${trProg})` : ''}...`
+                  ) : '—'}
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <div className="flex flex-wrap gap-2">
+                  <span className="self-center font-mono text-[11px] text-[#94a3b8]">
+                    {srcText.length.toLocaleString()} {isEn ? 'chars' : 'karakter'}
+                  </span>
+                  {busy && trAbortCtrl && (
+                    <button
+                      onClick={() => {
+                        try { trAbortCtrl.abort(); } catch {}
+                        setBusy(false);
+                        setTrProg('');
+                      }}
+                      className="rounded border border-[#ffdad6]/40 bg-[#93000a]/60 px-3 py-1.5 font-semibold text-[#ffb4ab]"
+                    >
+                      {isEn ? 'Stop' : 'Durdur'}
+                    </button>
+                  )}
                   <button
                     onClick={() => { if (dstText) { copySafe(dstText); setCopied(true); setTimeout(() => setCopied(false), 1400); } }}
                     className="rounded border border-[#334155] bg-[#0b1120] px-3 py-1.5 text-[#cbd5e1] hover:border-[#38bdf8]"

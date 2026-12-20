@@ -157,7 +157,13 @@ tar -C /build/tar -czf "$OUT/siginak-portal-${VER}-linux-x86_64.tar.gz" "siginak
 echo "=== [6/6] Windows x86_64 (.exe + NSIS Kurulum + Portable ZIP) ==="
 export XWIN_CACHE_DIR=/xwin-cache
 export CARGO_TARGET_DIR=/build/target-win
-export RUSTFLAGS="-C target-feature=+crt-static -C control-flow-guard -C link-arg=/DEBUG:NONE -C link-arg=/GUARD:CF -C link-arg=/DYNAMICBASE -C link-arg=/HIGHENTROPYVA -C link-arg=/NXCOMPAT"
+RUST_LLD_BIN="/usr/local/rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld"
+if [ -x "$RUST_LLD_BIN" ]; then
+  mkdir -p /tmp/rust-lld-win
+  ln -sf "$RUST_LLD_BIN" /tmp/rust-lld-win/lld-link
+  export PATH="/tmp/rust-lld-win:$PATH"
+fi
+export RUSTFLAGS="-C target-feature=+crt-static -C link-arg=/DEBUG:NONE -C link-arg=/DYNAMICBASE -C link-arg=/HIGHENTROPYVA -C link-arg=/NXCOMPAT -C link-arg=/RELEASE"
 cargo xwin build --release --target x86_64-pc-windows-msvc --manifest-path "$WORK/siginak-app/Cargo.toml"
 cargo xwin build --release --target x86_64-pc-windows-msvc --manifest-path "$WORK/acil-harita-app/Cargo.toml"
 unset RUSTFLAGS
@@ -172,17 +178,27 @@ cp "$OUT/SIGINAK_WINDOWS.exe" "$OUT/ACIL_HARITA_WINDOWS.exe" "$WORK/packaging/as
 (cd /build/winzip && zip -9 -r "$OUT/siginak-portal-${VER}-win64-portable.zip" "siginak-portal-${VER}-win64")
 
 makensis -V2 "$WORK/packaging/installer.nsi"
-perl -e '
-  use strict;
-  my $f = "/out/SIGINAK_PORTAL-2.0.0-win64-setup.exe";
-  open(my $fh, "+<:raw", $f) or die $!;
-  seek($fh, 0x3C, 0); read($fh, my $b, 4);
-  my $pe = unpack("V", $b);
-  seek($fh, $pe + 24 + 70, 0); read($fh, my $d, 2);
-  my $fl = unpack("v", $d) & ~0x0060; # Clear broken Ubuntu NSIS DYNAMIC_BASE/HIGH_ENTROPY_VA stub flags
-  seek($fh, $pe + 24 + 70, 0); print $fh pack("v", $fl);
-  close($fh);
-'
+python3 - <<'PY'
+import struct, pathlib
+f = pathlib.Path("/out/SIGINAK_PORTAL-2.0.0-win64-setup.exe")
+d = bytearray(f.read_bytes())
+e = struct.unpack_from("<I", d, 0x3C)[0]
+opt = e + 24
+ns = struct.unpack_from("<H", d, e + 6)[0]
+opt_sz = struct.unpack_from("<H", d, e + 20)[0]
+magic = struct.unpack_from("<H", d, opt)[0]
+dd_off = opt + (112 if magic == 0x20b else 96)
+so = opt + opt_sz
+for i in range(ns):
+    sn = d[so + 40*i : so + 40*i + 8].rstrip(b"\x00")
+    if sn == b".reloc":
+        va = struct.unpack_from("<I", d, so + 40*i + 12)[0]
+        struct.pack_into("<I", d, dd_off + 40, va)
+        break
+dc = struct.unpack_from("<H", d, opt + 70)[0]
+struct.pack_into("<H", d, opt + 70, dc & ~0x0060)
+f.write_bytes(d)
+PY
 
 if [ -n "${HOST_UID:-}" ] && [ -n "${HOST_GID:-}" ]; then
   chown -R "${HOST_UID}:${HOST_GID}" "$OUT"
